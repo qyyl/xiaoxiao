@@ -1,0 +1,25 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: chart-comparison-menu
+export default     {
+        props:["xAxis","data","noDays","colors","text","type","unit"],
+        methods:{
+            daysCountChange(daysCount, keyPath,type){
+                this.$emit('change',type,daysCount)
+            }
+        },
+        template: `<div>
+                    <div class="statisticsTitle" style="border-bottom: #EEEEEE solid 1px;padding: 0;">
+                        <p>{{text}}</p>
+                        <div v-if="!noDays" style="display: flex;align-items: center;height:39px;">
+                            <el-menu default-active="1" class="el-menu-demo" mode="horizontal" @select="(key,keyPath) => daysCountChange(key,keyPath,type)">
+                                <el-menu-item index="1">{{$t('t.D')}}</el-menu-item>
+                                <el-menu-item index="2">{{$t('t.W')}}</el-menu-item>
+                                <el-menu-item index="3">{{$t('t.M')}}</el-menu-item>
+                            </el-menu>
+                        </div>
+                    </div>
+                    <chart-bar-comparison :x-axis="xAxis" :data="data" :colors="colors" :text="text" :unit="unit" style="margin-top:-10px;width: 100%;height:250px;"></chart-bar-comparison>
+                </div>`
+    };
+</script>

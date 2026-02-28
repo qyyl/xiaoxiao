@@ -1,0 +1,342 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: learning-suggestions-edit
+export default     {
+        props: {
+            list: {
+                type: Array,
+                default: function (){
+                    return []
+                }
+            },
+            options:{
+                type: Object,
+                default: function (){
+                    return {
+                        clzid:'',
+                        stuid:'',
+                        scheduleid:'',
+                    }
+                }
+            },
+            img:{
+                type:String,
+                default:''
+            },
+            coin:{
+                type:Number,
+                default:0
+            }
+        },
+        data(){
+            return {
+                active: false,
+                audio: '',
+                loading:false,
+                request:null,
+                imgList:[],
+            }
+        },
+        watch:{
+            img:{
+                handler(val){
+                    if(val && val.length){
+                        this.imgList = val.split(',')
+                    }else{
+                        this.imgList = []
+                    }
+                },
+                immediate:true
+            }
+        },
+        computed:{
+            tipsImg(){
+                const val = getLocaleLang() === 'zh'
+                let img = ''
+                if(!val){
+                    img = '/org/image/xsmf-en.png'
+                }else{
+                    img = '/org/image/xsmf-zh.png'
+                }
+                return img
+            }
+
+        },
+        methods: {
+            aiCreate(){
+                aiSendBack = WebSocketSendBack()
+                this.setonmessage()
+                const {clzid,scheduleid} = this.options
+                if(!clzid){
+                    this.$message.error($i18n('k363'));
+                    return
+                }
+                if(!scheduleid){
+                    this.$message.error($i18n('k1293'));
+                    return
+                }
+                this.loading = true
+                setTimeout(()=>{
+                    window.$bus.$emit('AICREAT',true)
+                    const INFO = []
+                    this.$emit('input')
+                    this.aiRequest()
+                },1000)
+            },
+            // ai反馈请求接口
+            aiRequest(){
+                let account = localStorage.getItem('account');
+                let token
+                if (account && account.indexOf('obj-') >= 0) {
+                    let o = JSON.parse(account.slice(4));
+                    token = o.token
+                }
+                const { clzid,scheduleid,stuid} = this.options
+
+                if(aiSendBack){
+                    try {
+                        aiSendBack.send(JSON.stringify({
+                            "event":3,"tagname":null,"keyword":null,clzid,stuid:stuid*1,scheduleid,token
+                        }))
+                    } catch (error) {
+                        setTimeout(()=>{
+                            this.$message.error($i18n('k1384'))
+                            this.loading = false
+                            window.$bus.$emit('AICREAT',false)
+                        },1000)
+                    }
+                }
+            },
+            // 重定义 socket 消息监听事件
+            setonmessage(){
+                aiSendBack.onmessage = (event) => {
+                    var data = JSON.parse(event.data)
+                    if(data.event === 4){
+                        if(data.success){
+                            const INFO = []
+                            this.$message.success($i18n('生成成功'))
+                            window.$bus.$emit('AICREAT',false)
+                            const res = data.data
+                            this.loading = false
+                            for (const key in res) {
+                                const val = res[key]
+                                const item = {
+                                    content:val,
+                                    lang:key,
+                                    pic:'',
+                                    sort:1,
+                                    tagname:key,
+                                    type:2
+                                }
+                                INFO.push(item)
+                            }
+                            this.upDateVal(INFO)
+                        }else{
+                            const info = error || $i18n('k1094')
+                            this.$message.error(info)
+                            this.loading = false
+                            window.$bus.$emit('AICREAT',false)
+                        }
+                    }
+                }
+            },
+            // 取消ai请求
+            cancelAiRequest(){
+                if(this.request){
+                    window.$bus.$emit('AICREAT',false)
+                    aiSendBack.send(JSON.stringify({"event": 30}))
+                }
+            },
+            // 更新数据
+            upDateVal(array){
+                const ratelistMap = new Map();
+                this.list.forEach((ite, index) => {
+                    ite.content = ''
+                    ratelistMap.set(ite.tagname, ite);
+                });
+                array.forEach(it => {
+                    const existingItem = ratelistMap.get(it.tagname);
+                    if (existingItem) {
+                        existingItem.content = it.content;
+                    } else {
+                        const newItem = {
+                            content: it.content,
+                            lang: it.lang || '',
+                            pic: "",
+                            sort: this.ratelist.length + 1, // 使用当前 ratelist 的长度作为 sort 值
+                            tagname: it.tagname,
+                            type: 2,
+                        };
+                        this.list.push(newItem);
+                        ratelistMap.set(it.tagname, newItem); // 更新映射对象
+                    }
+                });
+            },
+            setActive(bool){
+                this.active = bool
+            },
+            onFocus(item){
+                this.isFocus = true
+                this.selectItem = item;
+                this.setActive(true)
+            },
+            onBlur(){
+                this.isFocus = false
+                this.setActive(false)
+            },
+            itemClick(i){
+                let refName = 'input-' + i;
+                let ref = this.$refs[refName];
+                ref = ref ? ref[0] : null;
+                if(ref){
+                    ref.focus()
+                }
+            },
+            onImgSuccess(file){
+                this.imgList.push(file.url)
+                const str = this.imgList.join(',')
+                // 使用自定义事件，实现数据双向绑定
+                this.$emit('update:img',str)
+            },
+            onVideoSuccess(file){},
+            onAudioSuccess(file){},
+            onAudioDel(item){
+                confirmDelete(this).then(() => {
+                    item.audio = ''
+                    this.$forceUpdate()
+                })
+            },
+            onImgDel(i, item){
+                confirmDelete(this).then(() => {
+                    item.pic.splice(i, 1)
+                    this.$forceUpdate()
+                })
+            },
+            // 删除单独上传的图片
+            deletImg(i){
+                confirmDelete(this).then(() => {
+                    this.imgList.splice(i, 1)
+                    const str = this.imgList.join(',')
+                    // 使用自定义事件，实现数据双向绑定
+                    this.$emit('update:img',str)
+                    this.$forceUpdate()
+                })
+            },
+            onVideoDel(item){
+                confirmDelete(this).then(() => {
+                    item.video = ''
+                    this.$forceUpdate()
+                })
+            },
+            onSeeVideo(url){
+                window.open(url, '_blank')
+            },
+            check(){
+                for(let i = 0; i < this.list.length; i++) {
+                    let item = this.list[i]
+                    if(item.required && (!item.content || item.content && item.content.trim() === '')){
+                        this.$message.error('k7973')
+                        return false
+                    }
+                }
+                return true
+            },
+            input(){
+                if(this.isFocus){
+                    this.$emit('input')
+                }
+            },
+            // 转化图片数据
+            changImgToArray(str){
+                let array = []
+                if(str && str.length){
+                    array = str.split(',')
+                }
+                return array
+            }
+        },
+        mounted(){
+
+        },
+        beforeDestroy(){
+            this.cancelAiRequest()
+            // aiSendBack.close()
+        },
+        template: ` 
+            <div class="learning-suggestions-edit xiao-border-r-6 xiao-border-1" :class="{active: active}"> 
+                <div class="learning-suggestions-edit-con"> 
+                    <template v-for="(item, i) in list"> 
+                        <div class="learning-suggestions-edit-item xiao-margin-b-10" @click="itemClick(i)"> 
+                            <div class="xiao-font-14 x-title-bold" style="position: relative"><span v-if="item.required" class="xiao-color-red" style="position: absolute;left: -12px;top: 2px;">*</span>{{item.lang || item.tagname}}</div>
+                            <el-input :ref="'input-' + i" @focus="onFocus(i, item)" @blur="onBlur(i)" @input="input" class="xiao-margin-t-10" type="textarea" :autosize="{ minRows: 2}" maxlength="3000" show-word-limit :placeholder="$t('请输入反馈内容')" v-model="item.content"></el-input>
+                        </div>
+                        <!-- 上传的音频、录音列表 -->
+                        <div v-if="item.audio" class="audiobox" style="width: 50%;position: relative">
+                            <audio-player-1 ref="audioplayer" theme="gray" :src="item.audio"></audio-player-1>
+                            <img class="audio_piclist_iclose" width="100%" @click="onAudioDel(item)" src="/org/image/icon_close.png" >
+                        </div>
+                        <!-- 上传的图片列表 -->
+                        <div class="x-flex-box xiao-margin-t-10" v-if="item.pic && item.pic.length || item.video">
+                            <template v-for="(src, i) in item.pic">
+                                <div style="margin-left: 10px;position: relative">
+                                    <img class="up_piclist_iclose" style="right: -12px;z-index: 10;" width="100%" @click.stop="onImgDel(i, item)" src="/org/image/icon_close.png" >
+                                    <div class="feedback_imgbox">
+                                        <el-image :src="src" :preview-src-list="item.pic"></el-image>
+                                    </div>
+                                </div>
+                            </template>
+                            <div style="margin-left: 10px;position: relative" v-if="item.video">
+                                <img class="up_piclist_iclose" style="right: -12px;z-index: 10;" width="100%" @click.stop="onVideoDel(item)" src="/org/image/icon_close.png" >
+                                <div class="feedback_imgbox" @click="onSeeVideo(item.video)">
+                                    <video class="feedback_img" width="46" height="46" style="border-radius: 4px;">
+                                        <source :src="item.video" type="video/mp4">
+                                    </video>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                    <!-- 上传的图片列表 -->
+                    <div class="x-flex-box xiao-margin-t-10" v-if="imgList.length">
+                        <template v-for="(src, i) in imgList">
+                            <div style="margin-left: 10px;position: relative">
+                                <img class="up_piclist_iclose" style="right: -12px;z-index: 10;" width="100%" @click.stop="deletImg(i)" src="/org/image/icon_close.png" >
+                                <div class="feedback_imgbox">
+                                    <el-image :src="src" :preview-src-list="imgList"></el-image>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+                <div class="x-flex-box x-flex-center xiao-margin-t-20" v-if="true"> 
+                    <template v-if="true">
+                        <update-file v-if="imgList.length < 5" :accept="['.png', '.jpg', '.webp','.gif', '.jpeg']" :file-size="100" :is-progress="false" @success="onImgSuccess">
+                            <div class="flexDivBetween teacher-explanation-btn"><img class="icon_explanation1" width="100%" src="/org/image/icon_explanation1.png" ><span style="color: #4E5969;font-size: 14px;">{{$t('k221')}}</span></div>
+                        </update-file>
+                        <update-file v-if="false" :accept="['.wmv', '.mp4', '.mov','.avi', '.3gp', '.rm', '.rmvb', '.asf', '.asx', '.mov', '.m4v']" :file-size="100" :disabled="true" :is-progress="false" @success="onVideoSuccess">
+                            <div class="flexDivBetween teacher-explanation-btn"><img class="icon_explanation1" width="100%" src="/org/image/icon_explanation2.png"><span style="color: #4E5969;font-size: 14px;">{{$t('k917')}}</span></div>
+                        </update-file>
+                        <market-update-video-new v-if="false"  :value="audio" :disabled="true" @success="onAudioSuccess">
+                            <div class="flexDivBetween teacher-explanation-btn"><img class="icon_explanation4" width="100%" src="/org/image/icon_explanation4.png" ><span style="color: #4E5969;font-size: 14px;">{{$t('k916')}}</span></div>
+                        </market-update-video-new>
+                    </template>
+                    <ai-coin-btn @click="aiCreate" :coin="coin" :loading="loading"/>
+                    <div v-if="false" class="learning-suggestions-edit-free">
+                        <img class="free-img" :src="tipsImg" alt="">
+                        <div v-if="!loading" class="rv-label xiao-bg-blue x-pointer" @click.stop="aiCreate" style="height: 30px;line-height:30px;border-radius: 18px;display: inline-block;padding: 0 15px 0 10px;"> 
+                            <div class="x-flex-box x-flex-center x-flex-content-center"> 
+                                <img class="icon_explanation3" width="15px" src="/org/image/magicwand.png">
+                                <span class="xiao-margin-l-5 xiao-color-white">{{$t('AI一键生成')}}</span>
+                            </div>
+                        </div>
+                         <div v-else class="rv-label xiao-bg-gray x-no-pointer" style="height: 30px;border-radius: 18px;display: inline-block;padding: 0 15px 0 10px;"> 
+                            <div class="x-flex-box x-flex-center x-flex-content-center"> 
+                                <img class="icon_explanation3 hyy_ai_loading" width="15px" src="/org/image/ai_loading.png">
+                                <span class="xiao-margin-l-5 xiao-color-white">{{$t('AI生成中')}}...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `
+    };
+</script>

@@ -1,0 +1,105 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: edit-ev-bypart
+export default {
+    props: {
+        show: {
+            type: Boolean,
+            default: true
+        },
+        allowEmpty: {
+            type: Boolean,
+            default: false
+        },
+        params: {
+            type: Object,
+            default: {}
+        },
+    },
+    data() {
+        return {
+            form_input: {input: ""},
+            rules_input: {input: [{required: true, message: $i18n('k1474'), trigger: 'change'}]},
+            singleInputDialog: false,
+            dialogLoading: false,
+            privateParams: {},
+        }
+    },
+    mounted() {
+        this.singleInputDialog = this.show
+
+        this.privateParams = this.params
+        this.form_input.input = this.privateParams.ev
+
+    },
+    watch: {
+        "show": {//监听输入框文字变化
+            handler: function (val, oldval) {
+                this.singleInputDialog = val
+                this.privateParams = this.params
+                this.form_input.input = this.privateParams.ev
+            }
+        },
+        "params": {//监听输入框文字变化
+            handler: function (val, oldval) {
+                this.privateParams = val
+                this.form_input.input = this.privateParams.ev
+            },
+            deep: true
+        },
+    },
+    methods: {
+        submitInputForm(formName) {
+            let that = this
+            this.$refs[formName].validate(function (valid) {
+                if (valid) {
+                    that.submit()
+                } else {
+                    console.log('error submit!!');
+                    return false;
+                }
+            });
+        },
+        submit() {
+            if(!this.form_input.input.trim()){
+                vue.$message.error($i18n('k1474'));
+                return
+            }
+            this.dialogLoading = true;
+            this.privateParams.ev = this.form_input.input
+            let that = this
+            post({
+                url: TeacherApi.editEvbypart,
+                params: this.params,
+                onSuccess: function (respone) {
+                    vue.$message.success($i18n('k1475'));
+                    that.singleInputDialog = false
+                    that.$emit('submit', that.privateParams.ev, that.privateParams.index)
+                },
+                onFailure: function (message) {
+                    console.log('message',message);
+                },
+                onFinished: function () {
+                    that.dialogLoading = false;
+                }
+            });
+        },
+        onDialogClose() {
+            this.$emit('update:show', false)
+        },
+    },
+    template: `<el-dialog :title=" $t('k1409') + '-'+privateParams.title" :visible.sync="singleInputDialog" v-dialogdrag width="700px" @close="onDialogClose" :close-on-click-modal="false">
+                    <div v-loading="dialogLoading" v-if="singleInputDialog">
+                        <el-form ref="form_input" :model="form_input" :rules="allowEmpty?'':rules_input" label-width="0px" size="mini">
+                            <el-form-item prop="input" class="marginTop5">
+                                <el-input v-model="form_input.input"  maxlength="1000" show-word-limit :placeholder="$t('k1476')" clearable type="textarea" :autosize="{ minRows: 5, maxRows: 15}"></el-input>
+                            </el-form-item>
+                        </el-form>
+                    </div>
+                    <div slot="footer" class="dialog-footer">
+                        <el-button @click="singleInputDialog = false" size="mini" :disabled="dialogLoading">{{$t('k210')}}</el-button>
+                        <el-button type="primary" size="mini" @click="submitInputForm('form_input')" :disabled="dialogLoading">{{$t('k209')}}</el-button>
+                    </div>
+                </el-dialog>`
+};
+</script>

@@ -1,0 +1,235 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: ai-teacher
+export default {
+    props: {
+        role: {//el-avatar的属性，头像大小
+            type: [String, Number],
+            default: 0
+        }
+    },
+    data(){
+        return {
+
+            showAiTeacherDialog:false,
+            learningReportUrl:"",
+            loading: false,
+            dailyView:"",
+            hwkid:"",
+            qid:"",
+            theIngAccROLE:0,
+            stuid:"",
+        }
+    },
+    watch: {
+        role(value){
+            this.theIngAccROLE = value
+            this.setParams(this.hwkid,this.qid,this.stuid,value)
+        }
+    },
+    mounted() {
+        this.theIngAccROLE = this.role
+        this.$nextTick(function (){
+            this.dailyView = document.getElementById('ai-teacher');
+            if(this.dailyView){
+                this.onDragEvent();
+            }
+        })
+    },
+    methods: {
+        onDragEvent() {
+            var _this = this;
+            var DragComponent = function (moveEl, fn) {
+                var mouse = {
+                    mouseLock: false,
+                    isDrag: false,
+                    isOver: false,
+                    mouseEleClient: {
+                        t: 0,
+                        l: 0,
+                    },
+                    mouseEleClientDown: {
+                        t: 0,
+                        l: 0,
+                    }
+                };
+                moveEl.addEventListener('mouseover', function (e) {
+                    mouse.isOver = true;
+                });
+                moveEl.addEventListener('mouseleave', function (e) {
+                    mouse.isOver = false;
+                });
+                moveEl.addEventListener('mousedown', function (e) {
+                    e.preventDefault();
+                    e = e || window.event;
+                    var l = e.clientX;
+                    var t = e.clientY;
+                    mouse.mouseEleClientDown.t = t;
+                    mouse.mouseEleClientDown.l = l;
+                    mouse.mouseEleClient.t = t - this.offsetTop;
+                    mouse.mouseEleClient.l = l - this.offsetLeft;
+                    mouse.mouseLock = true
+
+                });
+                moveEl.addEventListener('touchstart', function (e) {
+                    if (e.changedTouches && e.changedTouches.length > 0) {
+                        e = e.changedTouches[0];
+                        var l = e.clientX;
+                        var t = e.clientY;
+
+                        mouse.mouseEleClient.t = t - this.offsetTop;
+                        mouse.mouseEleClient.l = l - this.offsetLeft;
+                        mouse.mouseLock = true
+                    }
+                });
+
+                //当鼠标松开时触发事件
+                moveEl.addEventListener('mouseup', function (e) {
+                    e.preventDefault();
+                    moveEl.style.left = 'auto';
+                    moveEl.style.right = '0';
+                    if (moveEl.offsetTop >= document.documentElement.clientHeight || moveEl.offsetTop < 0) {
+                        moveEl.style.top = `70vh`;
+                    }
+                    mouse.mouseLock = false;
+                });
+
+                //当鼠标松开时触发事件
+                moveEl.addEventListener('touchend', function (e) {
+                    moveEl.style.left = 'auto';
+                    moveEl.style.right = '0';
+                    if (moveEl.offsetTop >= document.documentElement.clientHeight || moveEl.offsetTop < 0) {
+                        moveEl.style.top = `70vh`;
+                    }
+                    mouse.mouseLock = false;
+                });
+
+                window.addEventListener('mouseup', function (e) {
+                    _this.popover = false;
+                    setTimeout(function () {
+                        moveEl.style.left = 'auto';
+                        moveEl.style.right = '0';
+                        if (moveEl.offsetTop >= document.documentElement.clientHeight || moveEl.offsetTop < -(moveEl.offsetHeight / 2)) {
+                            moveEl.style.top = `70vh`;
+                        }
+                        mouse.mouseLock = false;
+                        if (!mouse.isDrag && mouse.isOver) {
+                            fn(e.target.dataset.type);
+                        }
+                        mouse.isDrag = false;
+                    }, 100)
+                }, false)
+
+                window.addEventListener('touchend', function (e) {
+                    _this.popover = false;
+                    setTimeout(function () {
+                        moveEl.style.left = 'auto';
+                        moveEl.style.right = '0';
+                        if (moveEl.offsetTop >= document.documentElement.clientHeight || moveEl.offsetTop < -(moveEl.offsetHeight / 2)) {
+                            moveEl.style.top = `70vh`;
+                        }
+                        mouse.mouseLock = false;
+                        if (!mouse.isDrag && mouse.isOver) {
+                            fn(e.target.dataset.type);
+                        }
+                        mouse.isDrag = false;
+                    }, 100)
+                })
+                //当鼠标移动时持续触发
+                window.addEventListener('mousemove', function (e) {
+                    if (mouse.mouseLock) {
+                        e = e || window.event;
+                        var l = e.clientX;
+                        var t = e.clientY;
+                        var divT = t - mouse.mouseEleClient.t;
+                        var divL = l - mouse.mouseEleClient.l;
+                        moveEl.style.top = divT + 'px';
+                        moveEl.style.left = divL + 'px';
+                        //防抖
+                        if (Math.abs(t - mouse.mouseEleClientDown.t) >= 20 && Math.abs(l - mouse.mouseEleClientDown.l) >= 20) {
+                            mouse.isDrag = true;
+                        }
+
+                    }
+                }, false);
+
+
+                //当鼠标移动时持续触发
+                window.addEventListener('touchmove', function (e) {
+                    if (mouse.mouseLock && e.changedTouches && e.changedTouches.length > 0) {
+                        e = e.changedTouches[0]
+                        var l = e.clientX;
+                        var t = e.clientY;
+                        var divT = t - mouse.mouseEleClient.t;
+                        var divL = l - mouse.mouseEleClient.l;
+                        moveEl.style.top = divT + 'px';
+                        moveEl.style.left = divL + 'px';
+                        mouse.isDrag = true;
+                    }
+                }, false);
+            }
+            DragComponent(this.dailyView, function (type) {
+                if (type === 'aiteacher') {
+                    _this.showIframe();
+                }
+            })
+        },
+        pos(x, y) {
+            this.dailyView.style.left = x + 'px';
+            this.dailyView.style.top = y + 'px';
+        },
+
+        start() {},
+        stop() {},
+        over(){},
+        showIframe(){
+            this.learningReportUrl = "/hwkx/stu/qa.html?hwkid="+this.hwkid+"&stuid="+this.stuid+"&qid="+this.qid
+            this.showAiTeacherDialog = true
+            this.$nextTick(function () {
+                this.iframeLoad();
+            })
+        },
+        iframeLoad() {
+            this.loading = true;
+            const iframe = document.querySelector('#iframe')
+            // 处理兼容行问题
+            if (iframe.attachEvent) {
+                iframe.attachEvent('onload', () => {
+                    this.loading = false;
+                })
+            } else {
+                iframe.onload = () => {
+                    this.loading = false;
+                }
+            }
+        },
+        setParams(hwkid,qid,stuid,role){
+            this.hwkid = hwkid || this.hwkid
+            this.qid = qid || this.qid
+            this.stuid = stuid || this.stuid
+            this.theIngAccROLE = role || this.theIngAccROLE;
+            // 在网页中给插件发送消息, 这里需要处理只发一次
+            this.timer && clearTimeout(this.timer);
+            if([5,"5"].indexOf(this.theIngAccROLE)>=0 && typeof(sendMessageToPlugin) === 'function'){
+                this.timer = setTimeout(() => {
+                    sendMessageToPlugin({id: this.hwkid, stuid: this.stuid, qid: this.qid, role: this.theIngAccROLE })
+                    // window.postMessage({ action: 'hmkQuesChange', data: {id: this.hwkid, stuid: this.stuid, qid: this.qid, role: this.theIngAccROLE }}, '*');
+                })
+            }
+        },
+
+    },
+    // theIngAccROLE==5 ||
+    template:
+        ` <div v-if="theIngAccROLE==1000 || false" class="flexDiv daily-view NoSelect" id="ai-teacher"  draggable="false" style="display:none;box-shadow: none;background:none;width:auto;top:55vh;">
+            <img data-type="aiteacher" src="/org/image/aiteacher.png" />
+            <el-dialog :title="$t('AI老师')"  v-dialogdrag append-to-body :visible.sync="showAiTeacherDialog" :close-on-click-modal = "false" width="900" >
+                <div v-loading="loading"><iframe  id="iframe" :src="learningReportUrl" width="100%"  scrolling="yes"  style="border: none;height:600px;"></iframe></div>
+                <span slot="footer" class="dialog-footer">
+                    <el-button @click="showAiTeacherDialog = false" size="mini">{{$t('k3194')}}</el-button>
+                  </span>
+            </el-dialog>
+        </div>
+    `
+};
+</script>

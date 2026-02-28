@@ -1,0 +1,88 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: mokao-countdown-prompt
+export default {
+    props: {
+        hwkid: {
+            type: [String,Number],
+            default: '',
+        },
+        stuid: {
+            type: [String,Number,Object],
+            default: '',
+        },
+        minutes: {
+            type: [Number,String],
+            default: 0,
+        },
+        leftminutes: {
+            type: [Number,String],
+            default: 0,
+        }
+    },
+    watch: {
+        "leftminutes": {//监听输入框文字变化
+            handler: function (val, oldval) {
+                this.leftTime = val
+            }
+        }
+    },
+    data() {
+        return {
+            countdownDialog:false,
+            dialogLoading:false,
+            leftTime:"",//剩余时长，分钟
+
+        };
+    },
+    mounted() {
+
+    },
+    methods: {
+        showCountdownPrompt(leftTime){
+            this.leftTime = leftTime
+            this.countdownDialog = true
+        },
+        submitStartTime(){
+            if(locStorage.get("roleUsing")!=5 || (this.leftTime && this.leftTime!=this.minutes)){
+                this.countdownDialog = false
+                this.$emit("dialogclose")
+                return
+            }
+            this.dialogLoading = true
+            let that = this
+            if(getUrlParam("preview")){
+                return
+            }
+            post({
+                url:"/rest/opp/hwk/countdown/add",
+                params:{
+                    hwkid:this.hwkid,
+                    stuid:this.stuid
+                },
+                onSuccess:function (respone) {
+                    that.countdownDialog = false
+                    that.$emit("dialogclose")
+                    that.$emit("success",respone.data.xvlong)
+                },
+                onFailure:function (message) {},
+                onFinished:function () {
+                    that.dialogLoading = false
+                }
+            });
+        },
+    },
+
+    template: `
+    <el-dialog :title="$t('k189')" v-dialogdrag :visible.sync="countdownDialog" width="450px" :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false">
+        <div class="flex">
+            <i  class="el-icon-warning fontSize24 marginRight10" style="color: #E3A14D;"></i>
+            <span v-if="leftTime && leftTime!=minutes" style="">{{$t('本次测试作答时长还剩x分钟',{x:parseInt(leftTime)})}}</span>
+            <span v-else style="">{{$t('本次测试作答总时长为x分钟，一旦开始作答后，计时将不会中断，计时结束后不可再继续作答',{x:parseInt(minutes)})}}</span>
+        </div>
+        <span slot="footer" class="dialog-footer">
+            <el-button type="primary" size="mini" @click="submitStartTime" :loading="dialogLoading">{{$t('我已知晓，开始作答')}}</el-button>
+        </span>
+    </el-dialog> `
+};
+</script>

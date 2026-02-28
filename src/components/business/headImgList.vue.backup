@@ -1,0 +1,54 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: head-img-list
+export default {
+    props: {
+        srclist: {
+            type: Array,
+            default: []
+        },
+        srcvalue: {
+            type: String,
+            default: ''
+        },
+        showname: {
+            type: Boolean,
+            default: false,
+        },
+        namevalue: {
+            type: String,
+            default: ''
+        },
+        shape: {//el-avatar的属性，头像形状
+            type: String,
+            default: 'circle', //dark
+        },
+        size: {//el-avatar的属性，头像大小
+            type: [String, Number],
+            default: 30
+        }
+    },
+    data(){
+        return {
+            // nameStr:"",
+        }
+    },
+    mounted(){
+
+    },
+    computed: {
+        nameStr(){
+            if(/[\u4E00-\u9FA5]+/g.test(this.name)){
+                return this.name.slice(-2)
+            }else{
+                return this.name.substring(0,1)
+            }
+        }
+    },
+    template:`
+        <div class="head-img-list x-flex-box x-flex-start">
+            <head-img :style="'margin-left:'+(-size/2)+'px' " v-for="item in srclist" :src="srcvalue?item[srcvalue]:item" :showname="showname" :name="namevalue?item[namevalue]:''" :shape="shape" :size="size"></head-img>
+        </div>
+    `
+};
+</script>

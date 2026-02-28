@@ -1,0 +1,202 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: update-file-list
+export default {
+    props:['fields', 'disabled'],
+    data: function(){
+        return {
+            update: '/rest/opp/file/upxload',
+            tableData: [],
+            action: '',
+            isUpdateLoading: false,
+            progress: 0,
+            isDownLoading: false,
+        }
+    },
+    mounted: function(){
+        this.action = window.location.origin + this.update;
+    },
+    computed:{
+        getSizeM: function () {
+            return function (size) {
+                return (parseFloat(this.sizeM(size))).toFixed(2)
+            }
+        },
+        getUrl: function () {
+            return function (item) {
+                var type = item.format;
+                if(['png','jpg','jpeg','webp','gif'].indexOf(type) < 0){
+                    return '/org/myClass/img/file.png'
+                }else{
+                    return item.url
+                }
+            }
+        }
+    },
+    methods:{
+        init: function(source){
+            if(source && Array.isArray(source)){
+                source.forEach(function (item, index) {
+                    item['key'] = index
+                })
+                this.tableData = source
+            }
+        },
+        beforeUpload: function (file) {
+            if(!this.isFilePass(file))return;
+            this.isUpdateLoading = true;
+            return true;
+        },
+        sizeM: function(size){
+            return size / 1024 / 1024;
+        },
+        isFilePass: function(file){
+            var size = this.sizeM(file.size);
+            if(size > 30){
+                this.$message({
+                    type:'error',
+                    message:$i18n('k957')
+                })
+                return false;
+            }
+            return true;
+        },
+        httpRequest: function (options) {
+            this.progress = 0;
+            if(!this.isFilePass(options.file))return;
+            let up = new OSSUpload();
+            up.addEventListener('progress', (pro) => {
+                this.progress = pro.toFixed(0);
+            })
+            up.upload(options.file).then(res => {
+                if(this.isUpdateLoading){
+                    this.$emit('success', {
+                        url: res.url,
+                        filename: options.file.name,
+                        format: options.file.name.substring(options.file.name.lastIndexOf('.') + 1),
+                        filesize: options.file.size,
+                    }, this)
+                }
+            }).catch(() => {
+                this.isUpdateLoading = false;
+                options.file['error'] = true;
+                this.$emit('error',options.file)
+            })
+        },
+        download: function (item) {
+            this.isDownLoading = true;
+            var url = item[this.fields.url] || '';
+            if(url.indexOf('https') < 0){
+                url = url.replace(/http/,'https');
+            }
+            this.downloadFile(url,item[this.fields.fileName]).catch(function () {
+                this.$message({
+                    message:$i18n('k956'),
+                    type: 'error'
+                })
+            }.bind(this)).finally(function () {
+                this.isDownLoading = false;
+            }.bind(this))
+        },
+        downloadFile: function(url, filename){
+            return new Promise(function(resolves, inject) {
+                getBlob(url).then(function(blob) {
+                    saveAs(blob, filename);
+                }).catch(inject);
+                function getBlob(url) {
+                    return new Promise(function(resolve) {
+                        var xhr = new XMLHttpRequest();
+                        xhr.open('GET', url, true);
+                        xhr.responseType = 'blob';
+                        xhr.onload = function() {
+                            if(xhr.status === 200) {resolve(xhr.response)}
+                        };
+                        xhr.onerror = function(e){
+                            inject(e)
+                        }
+                        xhr.send();
+                    });
+                }
+                function saveAs(blob, filename) {
+                    if(window.navigator.msSaveOrOpenBlob) {
+                        navigator.msSaveBlob(blob, filename);
+                    } else {
+                        var link = document.createElement('a');
+                        var body = document.querySelector('body');
+                        link.href = window.URL.createObjectURL(blob);
+                        link.download = filename;
+                        link.style.display = 'none';
+                        body.appendChild(link);
+                        link.click();
+                        body.removeChild(link);
+                        window.URL.revokeObjectURL(link.href);
+                    }
+                    resolves(`success`)
+                }
+            })
+        },
+
+        loading: function (b) {
+            this.progress = !b ? 100 : 0;
+            this.isUpdateLoading = b;
+
+        },
+        del: function (item) {
+            this.$confirm($i18n('k342'), $i18n('k189'), {
+                confirmButtonText: $i18n('k209'),
+                cancelButtonText: $i18n('k210'),
+                type: 'warning'
+            }).then(function () {
+                this.$emit('del', item)
+            }.bind(this)).catch(function () {})
+        }
+    },//注意：上传文件大小不能超过30M，数量不能超过10个
+    template: `<div class="update-file-list">
+                    <div class="editorial-file-header">
+                           <span>{{$t('k748')}}{{tableData.length > 0 ? '('+tableData.length+')' : ''}} <span style="color: #999;font-size: 12px;margin-left: 30px;">*{{$t('k957')}}</span></span>
+                           <el-upload
+                           ref="elUpdate"
+                              class="upload-demo"
+                              :action="action"
+                              :disabled="isUpdateLoading"
+                              :show-file-list="false"
+                              :before-upload="beforeUpload"
+                              :auto-upload="true"
+                              :http-request="httpRequest"
+                              >
+                              <span style="display: flex;align-items: center;"  v-if="!isUpdateLoading && !isDownLoading && !disabled"><img style="width: 12px;transform: translateY(-1px);" src="/org/myClass/img/update.png" >{{$t('k979')}}</span>
+                              <el-progress v-if="isUpdateLoading"  :percentage="progress"></el-progress>
+                              <span v-if="isDownLoading"><i  class="el-icon-loading"></i>{{$t('k980')}}</span>
+                            </el-upload>
+                        </div>
+                         <el-table
+                          :data="tableData"
+                          :show-header="false"
+                          size="mini"
+                          style="width: 100%">
+                          <empty slot="empty">{{$t('k981')}}</empty>
+                          <el-table-column  :prop="fields.fileName" :label="$t('k740')">
+                            <template slot-scope="scope">
+                               <img class="editorial-img" :src="getUrl(scope.row)"/>
+                               <span>{{scope.row[fields.fileName]}}</span>
+                            </template>
+                          </el-table-column>
+                          <el-table-column  :prop="fields.fileSize" :label="$t('k741')"  width="70">
+                             <template slot-scope="scope">
+                               <span v-html="getSizeM(scope.row[fields.fileSize])"></span>M
+                            </template>
+                          </el-table-column>
+                          <el-table-column  :prop="fields.userName"  :label="$t('k982')"  width="120">
+                          </el-table-column>
+                           <el-table-column  :prop="fields.createTime" :label="$t('k141')"  width="150">
+                          </el-table-column>
+                           <el-table-column width="120">
+                            <template slot-scope="scope">
+                              <span slot="reference" class="pointer" @click="del(scope.row)">{{$t('k66')}}</span>
+                               <a class="blue-color pointer" @click="download(scope.row)" >{{$t('k876')}}</a>
+                            </template>
+                          </el-table-column>
+                        </el-table>
+               </div>`
+};
+</script>

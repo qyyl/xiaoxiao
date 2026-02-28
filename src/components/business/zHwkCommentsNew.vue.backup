@@ -1,0 +1,688 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: z-hwk-comments-new
+export default {
+    props: {
+        hide: {
+            type: Array,
+            default: function () {
+                return []
+            }
+        },
+        isTpo: {
+            type: Boolean,
+            default: false
+        },
+        isTea: {
+            type: Boolean,
+            default: false
+        }
+    },
+    data() {
+        return {
+            isDoing: false,
+            isLoading: false,
+            kanbanpopover: false,
+            comments: [],
+            teacherId: null,
+            audio: {url: ''},
+            textarea: '',
+            pics: [],
+            dialogVisible_img: false,
+            dialogImageUrl: null,
+            isLogin: true,
+            isStudent: true,
+            isEtmk: false,
+            isPush: false,
+            is_edit: false,
+            recordermap3visible: false,
+            international: location.host.indexOf('international') > -1,
+            isTeacher: false,
+            isclass: getIsClassSystem(),
+            urlParams: {}
+        }
+    },
+
+    mounted() {
+        this.isDoing = (getLoginType(cookie, '老师') || getLoginType(cookie, '助教')) && z_isLogin(cookie);
+        this.isTeacher = this.isTea || getLoginType(cookie, '老师') || getLoginType(cookie, '助教');
+        this.teacherId = z_getAccount('id');
+        this.isStudent = getLoginType(cookie, '学生')
+        this.isDoing = !this.isStudent && z_isLogin(cookie);
+        this.isEtmk = !!(location.search && location.search.indexOf('etmk=1') >= 0) || !!(location.search && location.search.indexOf('source=2') >= 0) || !!(location.search && location.search.indexOf('type=1') >= 0)
+        if(this.isEtmk){
+            this.isDoing = false
+        }
+        this.urlParams = getParams('post');
+        this.isPush =  this.urlParams.push == 1;
+        this.is_over = true;
+        this.isLogin = z_isLogin(cookie);
+
+        this.$nextTick(function (){
+            this.dailyView = document.getElementById('dailyView');
+            if(this.dailyView){
+                this.onDragEvent();
+            }
+        })
+    },
+    methods: {
+        onDragEvent() {
+            var _this = this;
+            var DragComponent = function (moveEl, fn) {
+                var mouse = {
+                    mouseLock: false,
+                    isDrag: false,
+                    isOver: false,
+                    mouseEleClient: {
+                        t: 0,
+                        l: 0,
+                    },
+                    mouseEleClientDown: {
+                        t: 0,
+                        l: 0,
+                    }
+                };
+                moveEl.addEventListener('mouseover', function (e) {
+                    mouse.isOver = true;
+                });
+                moveEl.addEventListener('mouseleave', function (e) {
+                    mouse.isOver = false;
+                });
+                moveEl.addEventListener('mousedown', function (e) {
+                    e.preventDefault();
+                    e = e || window.event;
+                    var l = e.clientX;
+                    var t = e.clientY;
+                    mouse.mouseEleClientDown.t = t;
+                    mouse.mouseEleClientDown.l = l;
+                    mouse.mouseEleClient.t = t - this.offsetTop;
+                    mouse.mouseEleClient.l = l - this.offsetLeft;
+                    mouse.mouseLock = true
+
+                });
+                moveEl.addEventListener('touchstart', function (e) {
+                    if (e.changedTouches && e.changedTouches.length > 0) {
+                        e = e.changedTouches[0];
+                        var l = e.clientX;
+                        var t = e.clientY;
+
+                        mouse.mouseEleClient.t = t - this.offsetTop;
+                        mouse.mouseEleClient.l = l - this.offsetLeft;
+                        mouse.mouseLock = true
+                    }
+                });
+
+                //当鼠标松开时触发事件
+                moveEl.addEventListener('mouseup', function (e) {
+                    e.preventDefault();
+                    moveEl.style.left = 'auto';
+                    moveEl.style.right = '0';
+                    if (moveEl.offsetTop >= document.documentElement.clientHeight || moveEl.offsetTop < 0) {
+                        moveEl.style.top = `70vh`;
+                    }
+                    mouse.mouseLock = false;
+                });
+
+                //当鼠标松开时触发事件
+                moveEl.addEventListener('touchend', function (e) {
+                    moveEl.style.left = 'auto';
+                    moveEl.style.right = '0';
+                    if (moveEl.offsetTop >= document.documentElement.clientHeight || moveEl.offsetTop < 0) {
+                        moveEl.style.top = `70vh`;
+                    }
+                    mouse.mouseLock = false;
+                });
+
+                window.addEventListener('mouseup', function (e) {
+                    _this.popover = false;
+                    setTimeout(function () {
+                        moveEl.style.left = 'auto';
+                        moveEl.style.right = '0';
+                        if (moveEl.offsetTop >= document.documentElement.clientHeight || moveEl.offsetTop < -(moveEl.offsetHeight / 2)) {
+                            moveEl.style.top = `70vh`;
+                        }
+                        mouse.mouseLock = false;
+                        if (!mouse.isDrag && mouse.isOver) {
+                            fn(e.target.dataset.type);
+                        }
+                        mouse.isDrag = false;
+                    }, 100)
+                }, false)
+
+                window.addEventListener('touchend', function (e) {
+                    _this.popover = false;
+                    setTimeout(function () {
+                        moveEl.style.left = 'auto';
+                        moveEl.style.right = '0';
+                        if (moveEl.offsetTop >= document.documentElement.clientHeight || moveEl.offsetTop < -(moveEl.offsetHeight / 2)) {
+                            moveEl.style.top = `70vh`;
+                        }
+                        mouse.mouseLock = false;
+                        if (!mouse.isDrag && mouse.isOver) {
+                            fn(e.target.dataset.type);
+                        }
+                        mouse.isDrag = false;
+                    }, 100)
+                })
+                //当鼠标移动时持续触发
+                window.addEventListener('mousemove', function (e) {
+                    if (mouse.mouseLock) {
+                        e = e || window.event;
+                        var l = e.clientX;
+                        var t = e.clientY;
+                        var divT = t - mouse.mouseEleClient.t;
+                        var divL = l - mouse.mouseEleClient.l;
+                        moveEl.style.top = divT + 'px';
+                        moveEl.style.left = divL + 'px';
+                        //防抖
+                        if (Math.abs(t - mouse.mouseEleClientDown.t) >= 20 && Math.abs(l - mouse.mouseEleClientDown.l) >= 20) {
+                            mouse.isDrag = true;
+                        }
+
+                    }
+                }, false);
+
+
+                //当鼠标移动时持续触发
+                window.addEventListener('touchmove', function (e) {
+                    if (mouse.mouseLock && e.changedTouches && e.changedTouches.length > 0) {
+                        e = e.changedTouches[0]
+                        var l = e.clientX;
+                        var t = e.clientY;
+                        var divT = t - mouse.mouseEleClient.t;
+                        var divL = l - mouse.mouseEleClient.l;
+                        moveEl.style.top = divT + 'px';
+                        moveEl.style.left = divL + 'px';
+                        mouse.isDrag = true;
+                    }
+                }, false);
+            }
+            DragComponent(this.dailyView, function (type) {
+                if (type === 'comments') {
+                    _this.getCommonts();
+                }
+            })
+        },
+        getCommonts() {
+            this.isLoading = true;
+            this.$refs.dialog.show();
+            this.urlParams = getParams('post');
+            z_get('/rest/opp/hwk/cmts', {
+                hwkid: this.urlParams.typeid || this.urlParams.id || this.urlParams.hwkid,
+                studentid: this.urlParams.stuid,
+                questionpush: this.urlParams.questionpush || '',
+            }, function (res) {
+                if (res.messages) {
+                    this.$message.error(res.messages)
+                }
+                if (res.success) {
+                    this.comments = res.data || [];
+                }
+                this.isLoading = false;
+            }.bind(this))
+        },
+        pos(x, y) {
+            zDaily.dailyView.style.left = x + 'px';
+            zDaily.dailyView.style.top = y + 'px';
+        },
+        addConfirm() {
+            if (!this.is_over) {
+                this.$refs.addDialog.loading(false)
+                return this.$message.error($i18n('k1509'))
+            }
+            this.getCommontsCon(function () {
+                this.submit()
+            }.bind(this))
+        },
+        addComments() {
+            this.is_edit = false;
+            this.current_id = '';
+            this.audio = {url: ''};
+            this.textarea = '';
+            this.pics = [];
+            this.$refs.addDialog.show();
+            if(this.$refs.resultAiComment){
+                this.$refs.resultAiComment.initData();
+            }
+            this.$nextTick(function () {
+                this.$refs.recorderMap3 && this.$refs.recorderMap3.refresh(null)
+            })
+        },
+        getCommontsCon(fn) {
+            var _this = this;
+            if (this.audio_is_uppload) {
+                return fn();
+            }
+            this.$nextTick(function () {
+                if (_this.$refs.recorderMap3) {
+                    _this.$refs.recorderMap3.over().then(function (options) {
+                        if (options && (options.blob || options.src)) {
+                            if (options.blob) {
+                                _this.updateFile(options.blob).then(function (res) {
+                                    _this.audio = {
+                                        url: res.url,
+                                        filename: res.key + '.wav',
+                                        format: 'wav',
+                                        filesize: res.size
+                                    };
+                                    fn()
+                                }).catch(function () {
+                                    fn()
+                                })
+                            } else {
+                                fn()
+                            }
+                        } else {
+                            fn()
+                        }
+                    })
+                } else {
+                    fn();
+                }
+            })
+        },
+        updateFile: function (blob) {
+            return new Promise(function (resolve, inject) {
+                let up = new OSSUpload();
+                up.upload(blob).then(function (res) {
+                    resolve(res)
+                }).catch(function () {
+                    inject()
+                })
+            })
+        },
+        videoSuccess: function (url, file) {
+            let type = file.name ? file.name.match(/\..*/g) : null;
+            if(type){
+                type = type[0]
+            }else{
+                type = file.type.split('/')[1];
+            }
+            this.audio_is_uppload = true;
+            this.audio = {
+                url: url,
+                filename: file.name,
+                format: type.replace('.', ''),
+                filesize: file.size
+            };
+            this.$refs.recorderMap3 && this.$refs.recorderMap3.refresh(url)
+        },
+        start() {
+            // this.is_over = false
+            // this.audio_is_uppload = false;
+            // this.$refs.videoComment.setDisabled(true)
+        },
+        stop() {
+            // this.is_over = true;
+            // this.$refs.videoComment.setDisabled(false)
+        },
+        over(){},
+        onImgSuccess(file) {
+            if (file.url) {
+                this.pics.push({
+                    url: file.url,
+                    filename: file.name,
+                    format: file.format,
+                    filesize: file.size
+                });
+                this.pics = JSON.parse(JSON.stringify(this.pics))
+            }
+        },
+        onImgSee(src) {
+            this.dialogVisible_img = true;
+            this.dialogImageUrl = src;
+        },
+        onImgDel(i, src) {
+            this.pics.splice(i, 1);
+            this.pics = JSON.parse(JSON.stringify(this.pics))
+            this.deleteImg = {
+                index: i,
+                src: src
+            }
+            this.isDel = true;
+        },
+        submit() {
+            if(this.$refs.audioplayer){
+                this.$refs.audioplayer.onPause()
+            }
+            var resource = [];
+            if (this.audio && this.audio.url) {
+                var obj = this.audio
+                obj.format = 'mp3'
+                resource.push(obj);
+            }
+            let pics = [];
+            if(Array.isArray(this.pics)){
+                this.pics.forEach(item => {
+                    if(item.url){
+                        pics.push(item)
+                    }
+                })
+            }
+            resource = resource.concat(pics);
+            if (this.textarea && !this.textarea.replace(/(^\s*)|(\s*$)/g, "") && !resource.length) {
+                this.$refs.addDialog.loading(false)
+                return this.$message.error($i18n('k1510'))
+            }
+            this.urlParams = getParams('post');
+            var params = {
+                hwkid: this.urlParams.id || this.urlParams.typeid || this.urlParams.hwkid,
+                studentid: this.urlParams.stuid,
+                questionpush: this.urlParams.questionpush || '',
+                comments: this.textarea,
+                resource: JSON.stringify(resource)
+            }
+            if(this.is_edit){
+                params['id'] = this.current_id || '';
+            }
+            z_post('/rest/opp/hwk/cmt/edit', params, function (res) {
+                if (res.success) {
+                    this.$refs.addDialog.hide();
+                    this.$message.success(res.messages || $i18n('k1511'));
+                    this.getCommonts();
+                } else {
+                    this.$message.error(res.messages || $i18n('k1512'))
+                }
+                this.$refs.addDialog.loading(false)
+            }.bind(this))
+        },
+        getTime(t) {
+            return z_getDate(t, false, false)
+        },
+        comDel(item) {
+            this.$confirm($i18n('k342'), {
+                confirmButtonText: $i18n('k209'),
+                cancelButtonText: $i18n('k210'),
+                type: 'warning'
+            }).then(function () {
+                z_post('/rest/opp/hwk/cmt/del', {id: item.id}, function (res) {
+                    if (res.success) {
+                        this.$message.success(res.messages || $i18n('k1513'));
+                        this.getCommonts();
+                    } else {
+                        this.$message.success(res.messages || $i18n('k1514'))
+                    }
+                }.bind(this))
+            }.bind(this)).catch(function () {
+            })
+        },
+        addClose() {
+            this.$refs.recorderMap3 && this.$refs.recorderMap3.close(null);
+            this.is_over = true;
+        },
+        comEdit(item){
+            this.is_edit = true;
+            this.current_id = item.id;
+            this.textarea = item.comments
+            let audio = null;
+            let pics = [];
+            if(Array.isArray(item.resources)){
+                item.resources.forEach(o => {
+                    if(o.format === 'wav' || o.format === 'mp3'){
+                        audio = o;
+                    }else if(o.url){
+                        pics.push({
+                            url: o.url,
+                            filename: o.filename,
+                            format: o.format,
+                            filesize: o.filesize
+                        })
+                    }
+                })
+            }
+            if(audio){
+                this.audio = {
+                    url: audio.url,
+                    filename: audio.filename,
+                    format: audio.format,
+                    filesize: audio.filesize
+                }
+            }
+            this.pics = pics;
+            this.$refs.addDialog.show();
+            if(this.$refs.resultAiComment){
+                this.$refs.resultAiComment.initData();
+            }
+            this.$nextTick(() => {
+                this.$refs.recorderMap3 && this.$refs.recorderMap3.refresh(audio ? audio.url : null)
+            })
+        },
+        closemap3visible(){
+            if(this.$refs.recorderMap3){
+                if(!this.$refs.recorderMap3.isRecOver && this.$refs.recorderMap3.isRecStart){
+                    this.$message.error($i18n('k1779'))
+                }else{
+                    this.recordermap3visible = false
+                }
+            }
+        },
+        recorderMap3over(){
+            let _this = this
+            // _this.closemap3visible()
+            if(this.$refs.recorderMap3){
+                if(!this.$refs.recorderMap3.isRecOver && this.$refs.recorderMap3.isRecStart){
+                    this.$message.error($i18n('k1779'))
+                    return
+                }
+            }
+            if(this.$refs.recorderMap3){
+                this.$refs.recorderMap3.over().then(function (options) {
+                    if(options && (options.blob || options.src)){
+                        if(options.blob){
+                            _this.updateFile(options.blob).then(function (res) {
+                                // _this.params['audio'] = res;
+                                _this.audio = res
+                                if(_this.$refs.audioplayer)_this.$refs.audioplayer.refresh();
+                            }).catch(function () {
+                                _this.isLoading = false;
+                            })
+                            _this.closemap3visible()
+                        }else{
+                            _this.params['audio'] = options.src;
+                            _this.audio.url = options.src
+                            _this.closemap3visible()
+                            if(_this.$refs.audioplayer)_this.$refs.audioplayer.refresh();
+                        }
+                    }else{
+                        _this.params['audio'] = '';
+                        _this.closemap3visible()
+                        if(_this.$refs.audioplayer)_this.$refs.audioplayer.refresh();
+                    }
+                })
+            }else{
+                _this.params['audio'] = _this.audio;
+                _this.closemap3visible()
+                if(_this.$refs.audioplayer)_this.$refs.audioplayer.refresh();
+            }
+        },
+        piclimittip(){
+            if(this.pics.length>=6){
+                this.$message.error($i18n('k1588')+6+$i18n('k1589'))
+            }
+        },
+        openmap3visibl(){
+            if(this.audio.url){
+                this.$message.error($i18n('k1588')+1+$i18n('k688')+$i18n('k916'))
+            }else{
+                this.recordermap3visible = true
+            }
+        },
+        openmap3visibl1(){
+            if(this.audio.url){
+                this.$message.error($i18n('k1588')+1+$i18n('k688')+$i18n('k916'))
+            }
+        },
+        onAudioDel(){
+            this.audio.url = '';
+        },
+        onBtnCancel: function () {
+            var _this = this;
+            this.$confirm($i18n('k7706'), $i18n('k189'), {
+                confirmButtonText: $i18n('k209'),
+                cancelButtonText: $i18n('k210'),
+                type: 'warning'
+            }).then(function () {
+                _this.cancel()
+            }).catch(function () {
+
+            })
+        },
+        beforeClose(done){
+            let audioKey = Object.keys(this.$refs)
+            audioKey.forEach(name => {
+                if(name.indexOf('audio') > -1){
+                    const audio = this.$refs[name]
+                    if(audio && audio[0]){
+                        audio[0].onPause()
+                    }
+                }
+            })
+            done()
+        },
+        aiComment(content){
+            this.textarea = content
+        },
+    },
+    template: `<div class="z-hwk-comments">
+                    <div v-if="isLogin && isTeacher && !isEtmk && !isPush" class="daily-view NoSelect" id="dailyView" draggable="false" style="border-radius: 100px 0px 0px 100px;">
+                        <el-popover
+                            placement="left"
+                            width="300"
+                            trigger="manual"
+                            v-model="kanbanpopover"
+                            popper-class="popoverKanban"
+                            v-if="hide.indexOf(1) < 0"
+                        >
+                             <div class=" shujukanban" style="padding: 12px 0px 0 5px;border-radius: 100px 0px 0px 100px;background: rgb(22 93 255);box-shadow: 0px 0px 10px 0px rgba(57, 132, 248, 0.73);"  data-type="comments"  slot="reference" :class="['border-' + hide.join('-')]">
+                                <img data-type="comments" draggable="false"  src="/org/image/hwk-dp.png" style="width: 30px">
+                                <span data-type="comments" class="daily-txt" style="border-bottom: none;color: #fff;font-size: 12px">{{international ? $t('k1520') : $t('k1515')}}</span>
+                            </div>
+                        </el-popover>
+                    </div>
+                    <z-dialog :is-title="false" :before-close="beforeClose" width="600px" ref="dialog" :is-footer="false" custom-class="hwk-comments-view">
+                       <div slot="title">
+                            <span class="xiao-color-1 x-title-bold xiao-font-16 xiao-margin-r-15">{{international ? $t('k1520') : $t('k1515')}}</span>
+                            <el-button type="primary" size="mini" @click="addComments" v-if="isDoing">{{$t('k263')}}</el-button>
+                       </div>
+                        <div style="height: 450px;margin-top: 20px;width: 100%;overflow-y: auto;overflow-x: hidden;" v-loading="isLoading">
+                            <template v-for="(item, i) in comments">
+                                <div class="hwk-comment-item">
+                                    <div style="display: flex;align-items: center;justify-content: space-between;">
+                                        <div style="display: flex;align-items: center">
+                                            <head-img size="28" :src="item.teacher && item.teacher.photourl" :name="item.teacher ? item.teacher.name: ''"></head-img>
+                                            <p style="margin-left: 10px;line-height: 1.1;">
+                                                <span>{{item.teacher && item.teacher.name}}</span>
+                                                <span style="color: #888;font-size: 12px;">{{getTime(item.ctime)}}</span>
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <span class="el-table-btn" style="float: right;font-size: 18px;color: #F95B5B;font-size: 14px;margin-left: 10px" v-if="isDoing && item.teacher ? ( teacherId === item.teacher.id) : false" @click="comDel(item)">{{$t('k66')}}</span>
+                                            <span class="el-table-btn" style="float: right;font-size: 18px;color: #3381FC;font-size: 14px;" v-if="isDoing && item.teacher ? ( teacherId === item.teacher.id) : false" @click="comEdit(item)">{{$t('k65')}}</span>
+                                        </div>
+                                    </div>
+                                    <p style="margin-top: 10px;line-height: 1.5;padding-left: 10px;font-size: 12px;white-space: pre-wrap;word-break: normal;">{{item.comments}}</p>
+                                    <div style="margin-top: 10px;">
+                                        <template v-for="(sitem, j) in item.resources">
+                                               <audio-player-1
+                                                        v-if="(sitem.format == 'mp3' || sitem.format == 'wav') && sitem.url"
+                                                        :ref="'audio' + i +'_' + j"
+                                                        style="height: 45px;margin: 10px 0;;border: none;background: #f3f3f3;width: 350px"
+                                                        :is-volume="false"
+                                                        :src="sitem.url"
+                                                        :is-download="true"
+                                                        :key="Math.random()"
+                                               ></audio-player-1>
+                                               <el-image fit="fill" @click="onImgSee(sitem.url)" class="el-table-btn" style="width: 70px; height: 70px;margin-top: 5px;margin-right: 10px" v-if="(sitem.format !== 'mp3' && sitem.format !== 'wav') && sitem.url" :src="sitem.url"></el-image>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                            <empty1 width="170px" v-if="comments.length === 0">{{$t('k1517')}}</empty1>
+                        </div>
+                    </z-dialog>
+                    <el-dialog  v-dialogdrag :visible.sync="dialogVisible_img" append-to-body>
+                       <div style="text-align: center"> <img style="max-width: 100%" :src="dialogImageUrl" > </div>
+                    </el-dialog>
+                    
+                    <z-dialog :title="is_edit ? $t('k1521') : $t('k263')" ref="addDialog" @confirm="addConfirm" @close="addClose" width="550px"  v-loading="isLoading" custom-class="z-hwk-comments-dialog">
+                        <el-dialog width="400px" :title="$t('k3286')" :visible="recordermap3visible" @close="closemap3visible" append-to-body>
+                            <recorder-map3 style="height: 143px" v-if="recordermap3visible" ref="recorderMap3"  :over-button="false" :show-rec-time="true" :is-mask="false"  :src="audio.url"  :max-time="30"  @start="start" @over="over" @stop="stop"></recorder-map3>
+                            <div class="teacher-explanation-button-new">
+                                <el-button size="mini" @click="closemap3visible" style="border-radius: 4px;color: #EE5D50;border: 1px solid #EE5D50;">{{$t('k210')}}</el-button>
+                                <el-button size="mini" :loading="isLoading"  @click="recorderMap3over" type="primary" style="border-radius: 4px;">{{$t('k223')}}</el-button>
+                            </div>
+                        </el-dialog>
+                        <div v-loading="isLoading">
+                            <div class="teacher-explanation-box">
+                                <div class="teacher-explanation-box-input">
+                                    <el-input type="textarea" :rows="2" style="word-break: normal;" :autosize="{ minRows: 2, maxRows: 10 }" :placeholder="$t('k1525')" maxlength="1000" show-word-limit v-model="textarea"></el-input>
+                                </div>
+                                <!-- 上传的音频、录音列表 -->
+                                <div v-if="audio.url" class="audiobox">
+                                    <audio-player-1 ref="audioplayer" theme="gray" :src="audio.url"></audio-player-1>
+                                    <img class="audio_piclist_iclose" width="100%" @click="onAudioDel" src="/org/image/icon_close.png" >
+                                </div>
+                                <!-- 上传的图片列表 -->
+                                <!--<div class="up_piclist flexDivStart">
+                                    <div class="up_piclist_i xiao-margin-r-8">
+                                        <img class="up_piclist_iclose" width="100%" src="/org/image/icon_close.png" >
+                                    </div>
+                                </div>-->
+                                <div class="te-img-box flexDivStart" style="padding-left: 0px;" v-if="pics.length">
+                                    <template v-for="(pic, i) in pics">
+                                            <div class="te-img-item" style="display:flex;justify-content: center;" @click.stop="onImgSee(pic.url)">
+                                                <img class="up_piclist_iclose" width="100%" @click.stop="onImgDel(i, pic)" src="/org/image/icon_close.png" >
+                                                <div class="flexDivCenter" style="width: 46px;height: 46px;">
+                                                    <img :src="pic.url" style="width: 100%;border-radius: 5px;"></img>
+                                                </div>
+                                            </div>
+                                    </template>
+                                </div>
+                                <div class="upfile_btns flexDivStart xiao-margin-t-18">
+                                    <update-file :accept="['.png', '.jpg', '.webp','.gif', '.jpeg']" :file-size="100" :disabled="pics.length>=6?true:false" :is-progress="false" @success="onImgSuccess">
+                                        <div class="flexDivBetween teacher-explanation-btn" @click="piclimittip"><img class="icon_explanation1" width="100%" src="/org/image/icon_explanation1.png" ><span style="color: #4E5969;font-size: 14px;">{{$t('k221')}}</span></div>
+                                    </update-file>
+                                    <market-update-video-new :value="audio.url" :disabled="audio.url?true:false" @success="videoSuccess">
+                                        <div class="flexDivBetween teacher-explanation-btn" @click="openmap3visibl1"><img class="icon_explanation4" width="100%" src="/org/image/icon_explanation4.png" ><span style="color: #4E5969;font-size: 14px;">{{$t('k916')}} </span></div>
+                                    </market-update-video-new>
+                                    <div class="flexDivBetween teacher-explanation-btn" @click="openmap3visibl"><img class="icon_explanation3" width="100%" src="/org/image/icon_explanation3.png" ><span>{{$t('k3286')}}</span></div>
+                                    <result-ai-comment ref="resultAiComment" v-if="isclass" @comment="aiComment" :stuid="urlParams ? urlParams.stuid : ''" :hwkid="urlParams ? (urlParams.typeid || urlParams.id || urlParams.hwkid) : ''" :content="textarea" @startloadding="isLoading = true" @endloadding="isLoading = false"></result-ai-comment>
+                                </div>
+                                <div class="x-color-red x-title-12 xiao-margin-t-16"><i class="el-icon-warning-outline x-title-14"></i> {{$t('k7981')}} </div>
+                            </div>
+                        </div>
+                        <!-- <div class="z-hwk-comments">
+                            <div class="teacher-explanation-input" style="background: #F1F4F9;border-radius: 8px;">
+                                <el-input type="textarea" :rows="8"  :placeholder="$t('k1522')"  v-model="textarea"></el-input>
+                            </div>
+                            <market-update-video-comment style="margin-top: 20px" ref="videoComment" :value="audio.url" @success="videoSuccess"></market-update-video-comment>
+                            <div class="teacher-explanation-mp3" style="margin-top: 14px">
+                                    <recorder-map3
+                                        style="background: transparent;height: 143px"
+                                        ref="recorderMap3"
+                                        :over-button="false"
+                                        :show-rec-time="true"
+                                        :is-mask="false"
+                                        :src="audio.url"
+                                        :max-time="30"
+                                        @start="start"
+                                        @stop="stop"
+                                    ></recorder-map3>
+                            </div>
+                            <div style="display: flex;justify-content: space-between; align-items: center;margin-top: 20px" class="market-title">
+                                <span style="color: var(--color-text-1);font-weight: 500;">{{$t('k1518')}}</span>
+                                <update-file :accept="['.png', '.jpg', '.webp','.gif', '.jpeg']" @success="onImgSuccess">{{$t('k1519')}}</update-file>
+                            </div>
+                            <div class="te-img-box" v-if="pics.length > 0">
+                                <template v-for="(item, i) in pics">
+                                        <div class="te-img-item" @click.stop="onImgSee(item.url)">
+                                            <i class="el-icon-close" @click.stop="onImgDel(i, item)"></i>
+                                            <el-avatar shape="square" :size="100" fit="contain" :src="item.url"></el-avatar>
+                                        </div>
+                                </template>
+                            </div>
+                        </div> -->
+                    </z-dialog>
+                </div>`
+};
+</script>

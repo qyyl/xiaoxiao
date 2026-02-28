@@ -1,0 +1,265 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: chart-scatter
+export default     {
+        props:["data","unit","text","xAxis"],
+        data() {
+            return {
+
+            }
+        },
+        mounted(){
+            if(this.data && this.data.length>0){
+                this.setOption()
+            }
+        },
+        beforeDestroy(){
+
+        },
+        methods:{
+            setOption(){
+                let that = this
+                let myChart = echarts.init(this.$refs.chart);
+                let zimu = {"20":"E","40":"D","60":"C","80":"B","100":"A"}
+                var option = null
+                if(that.text==$i18n("练习专注度")){
+                    option = {
+                        tooltip: {//鼠标划过是否有提示
+                            trigger: 'item',
+                            formatter: function(a){
+                                let zhuanzhudu = ""
+                                if(a.data[0]<=20){
+                                    zhuanzhudu = "E"
+                                }else if(a.data[0]>20 && a.data[0]<=40){
+                                    zhuanzhudu = "D"
+                                }else if(a.data[0]>40 && a.data[0]<=60){
+                                    zhuanzhudu = "C"
+                                }else if(a.data[0]>60 && a.data[0]<=80){
+                                    zhuanzhudu = "B"
+                                }else if(a.data[0]>80){
+                                    zhuanzhudu = "A"
+                                }
+                                return a.data[2]+"<br/>"+that.text+"："+zhuanzhudu+"<br/>"+$i18n("k1603")+"："+a.data[1]
+                            }
+                        },
+                        grid: {//四周边距
+                            top: '40',
+                            left: '30',
+                            right: '60',
+                            bottom: '25',
+                            containLabel: true
+                        },
+                        xAxis: {
+                            name: this.xAxis?this.xAxis:"",
+                            axisTick: { //y轴刻度线
+                                "show": false
+                            },
+                            axisLine: { //X轴线
+                                "show": true,
+                                lineStyle: { // 属性lineStyle控制线条样式
+                                    color: '#',
+                                    width: 1,
+                                    type: 'solid'
+                                }
+                            },
+                            max:100,
+                            splitLine: {
+                                lineStyle: {
+                                    type: 'dashed'
+                                }
+                            },
+                            axisLabel: {
+                                interval:0,
+
+                                formatter:function(value)
+                                {
+                                    return zimu[value];
+                                }
+                            },
+                        },
+                        yAxis: {
+                            name:$i18n('k1603'),
+                            type: 'value',
+                            axisTick: {//X轴线刻度线
+                                "show": false,
+                                alignWithLabel: true
+                            },
+                            axisLine: { //X轴线
+                                "show": true,
+                                lineStyle: { // 属性lineStyle控制线条样式
+                                    color: '#',
+                                    width: 1,
+                                    type: 'solid'
+                                }
+                            },
+                            splitLine: { // 分隔线
+                                show: true, // 默认显示，属性show控制显示与否
+                                // onGap: null,
+                                lineStyle: { // 属性lineStyle（详见lineStyle）控制线条样式
+                                    color: ['#ccc'],
+                                    width: 1,
+                                    type: 'dashed'
+                                }
+                            },
+                            scale: true//这个设置为true之后，y轴数据不是从0开始，是从最小值开始
+                        },
+                        series: [{
+
+                            data: this.data,
+                            type: 'scatter',
+
+                            // emphasis: {//圆点上方黑色文字
+                            //     label: {
+                            //         show: true,
+                            //         formatter: function (param) {
+                            //             return param.data[3];
+                            //         },
+                            //         position: 'top'
+                            //     }
+                            // },
+                            itemStyle: {
+                                shadowBlur: 10,
+                                shadowColor: '#CCC',
+                                shadowOffsetY: 5,
+                                color: new echarts.graphic.RadialGradient(0.4, 0.3, 1, [{
+                                    offset: 0,
+                                    color: '#3984F8'
+                                }, {
+                                    offset: 1,
+                                    color: '#3984F8'
+                                }])
+                            }
+                        }]
+                    };
+                }else{
+                    option = {
+                        tooltip: {//鼠标划过是否有提示
+                            trigger: 'item',
+                            formatter: function(a){
+                                return a.data[2]+"<br/>"+that.text+"："+a.data[0]+(that.unit?that.unit:"")+"<br/>"+ $i18n('k1603')+"："+a.data[1]
+                            }
+                        },
+                        grid: {//四周边距
+                            top: '40',
+                            left: '30',
+                            right: '60',
+                            bottom: '25',
+                            containLabel: true
+                        },
+                        xAxis: {
+                            name: this.xAxis?this.xAxis:"",
+                            axisTick: { //y轴刻度线
+                                "show": false
+                            },
+                            axisLine: { //X轴线
+                                "show": true,
+                                lineStyle: { // 属性lineStyle控制线条样式
+                                    color: '#',
+                                    width: 1,
+                                    type: 'solid'
+                                }
+                            },
+                            splitLine: {
+                                lineStyle: {
+                                    type: 'dashed'
+                                }
+                            },
+                            axisLabel: {
+                                interval:0,
+
+                                formatter:function(value)
+                                {
+                                    return value+(that.unit?that.unit:"");
+                                }
+                            },
+                        },
+                        yAxis: {
+                            name:$i18n('k1603'),
+                            type: 'value',
+                            axisTick: {//X轴线刻度线
+                                "show": false,
+                                alignWithLabel: true
+                            },
+                            axisLine: { //X轴线
+                                "show": true,
+                                lineStyle: { // 属性lineStyle控制线条样式
+                                    color: '#',
+                                    width: 1,
+                                    type: 'solid'
+                                }
+                            },
+                            splitLine: { // 分隔线
+                                show: true, // 默认显示，属性show控制显示与否
+                                // onGap: null,
+                                lineStyle: { // 属性lineStyle（详见lineStyle）控制线条样式
+                                    color: ['#ccc'],
+                                    width: 1,
+                                    type: 'dashed'
+                                }
+                            },
+                            scale: true//这个设置为true之后，y轴数据不是从0开始，是从最小值开始
+                        },
+                        series: [{
+
+                            data: this.data,
+                            type: 'scatter',
+
+                            // emphasis: {//圆点上方黑色文字
+                            //     label: {
+                            //         show: true,
+                            //         formatter: function (param) {
+                            //             return param.data[3];
+                            //         },
+                            //         position: 'top'
+                            //     }
+                            // },
+                            itemStyle: {
+                                shadowBlur: 10,
+                                shadowColor: '#CCC',
+                                // shadowOffsetY: 5,
+                                // color: new echarts.graphic.RadialGradient(0.4, 0.3, 1, [{
+                                //     offset: 0,
+                                //     color: '#3984F8'
+                                // }, {
+                                //     offset: 1,
+                                //     color: '#3984F8'
+                                // }])
+                                color:'#3984F8'
+                            }
+                        }]
+                    };
+                }
+
+                // myChart.clear()
+                myChart.setOption(option);
+
+                setTimeout(function (){
+                    window.addEventListener('resize',function () {//执行
+                        myChart.resize();
+                    })
+                },500);
+
+
+                if(!this.data || this.data.length==0){
+                    this.$refs.chart.innerHTML="<div class='flexColumnDivCenter' style='height: 100%;'>"+$i18n('k47')+"</div>";
+                    this.$refs.chart.removeAttribute("_echarts_instance_")
+                }
+
+            }
+        },
+        watch:{
+            "data":{//监听变化
+                handler:function(val,oldval){
+                    this.setOption()//这个必须有
+                }
+            },
+            "text":{//监听变化
+                handler:function(val,oldval){
+                    this.setOption()//这个必须有
+                }
+            }
+
+        },
+        template: `<div  ref="chart" style="width: 100%;height:100%;"></div>`
+    };
+</script>

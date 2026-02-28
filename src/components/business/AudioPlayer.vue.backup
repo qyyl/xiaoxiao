@@ -1,0 +1,803 @@
+<template>
+  <div v-loading="downloadLoading" :style="hidden && 'display: none'" class="sass-audio-player" :class="{error: isError, dark: theme === 'dark'}">
+    <div class="sass-audio-info" v-if="title">{{title}}</div>
+    <div class="audio-player-icon" v-if="playButton" @click.stop="onTarget">
+      <i v-if="!isPlay" class="el-icon-video-play"></i>
+      <i v-else class="el-icon-video-pause"></i>
+    </div>
+    <div class="audio-player-content">
+      <audio ref="AUDIO" :src="src" @timeupdate="onTimeupdate" @ended="onEnded" @loadedmetadata="onLoadedmetadata"></audio>
+      <div class="audio-player-progress">
+        <div class="progress-bar" ref="progressBar">
+          <div class="progress-inner" :style="{width: proVal + '%'}"></div>
+          <div class="cut-point cut-a" v-if="cutATime" :style="{left: cutAPro + '%'}"></div>
+          <div class="cut-point cut-b" v-if="cutBTime" :style="{left: cutBPro + '%'}"></div>
+        </div>
+        <div class="progress-time">
+          <span>{{currentTime}}</span>
+          <span>{{duration}}</span>
+        </div>
+      </div>
+      <div class="audio-player-controls" v-if="isVolume">
+        <div class="volume-control">
+          <i class="el-icon-microphone"></i>
+          <div class="volume-bar">
+            <div class="volume-inner" :style="{width: voiceProVal + '%'}"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted, onUnmounted, computed } from 'vue'
+
+// Props
+const props = defineProps({
+  src: {
+    type: String,
+    default: ''
+  },
+  isVolume: {
+    type: Boolean,
+    default: true
+  },
+  playButton: {
+    type: Boolean,
+    default: true
+  },
+  loop: {
+    type: Boolean,
+    default: false
+  },
+  control: {
+    type: Array,
+    default: () => []
+  },
+  theme: {
+    type: String,
+    default: 'light'
+  },
+  title: {
+    type: String,
+    default: ''
+  },
+  autoplay: {
+    type: Boolean,
+    default: false
+  },
+  hidden: {
+    type: Boolean,
+    default: false
+  },
+  disabled: {
+    type: Boolean,
+    default: false
+  },
+  isDownload: {
+    type: Boolean,
+    default: false
+  },
+  downloadName: {
+    type: String,
+    default: ''
+  },
+  listenText: {
+    type: Boolean,
+    default: false
+  },
+  listenUrl: {
+    type: String,
+    default: '/rest/opp/get/audio/by/xid'
+  },
+  ismodel: {
+    type: Boolean,
+    default: true
+  },
+  xid: {
+    type: [Number, String],
+    default: 0
+  },
+  xtype: {
+    type: [Number, String],
+    default: 0
+  },
+  qid: {
+    type: [Number, String],
+    default: 0
+  }
+})
+
+// Emits
+const emit = defineEmits(['play', 'pause', 'error', 'ended', 'timeupdate'])
+
+// Ref
+const AUDIO = ref(null)
+const progressBar = ref(null)
+
+// Reactive data
+const proVal = ref(0)
+const voiceProVal = ref(100)
+const isPlay = ref(false)
+const duration = ref('00:00')
+const durationTime = ref(null)
+const currentTime = ref('00:00')
+const isError = ref(false)
+const cutATime = ref(null)
+const cutAPro = ref(0)
+const cutBTime = ref(null)
+const cutBPro = ref(0)
+const render = ref(true)
+const isDJ = ref(false)
+const downloadLoading = ref(false)
+const sentences = ref([])
+const isListenTextShow = ref(false)
+const audio_listen_id = ref('')
+const mouse = ref({x: '0px', y: '0px'})
+const menu = ref({x: '0px', y: '0px'})
+const menuShow = ref(false)
+const menuSelectIndex = ref(0)
+const isListengifShow = ref(false)
+const listenTextLoading = ref(false)
+const isDrag = ref(false)
+const loadCount = ref(0)
+const timeUpdateTime = ref(null)
+const isEnded = ref(false)
+const isLoopPlay = ref(false)
+const isPlayOnceCut = ref(false)
+const listenEndTime = ref(null)
+const currentIndex_old = ref(-1)
+const listenActiveItem = ref(null)
+const _xid = ref(null)
+const _xtype = ref(null)
+
+// Computed
+const getCutAStyle = computed(() => {
+  return `left:${cutAPro.value}%`
+})
+
+const getCutBStyle = computed(() => {
+  return `left:${cutBPro.value}%`
+})
+
+// Methods
+const realFormatSecond = (second) => {
+  const secondType = typeof second
+  if (secondType === 'number' || secondType === 'string') {
+    second = parseInt(second)
+    const hours = Math.floor(second / 3600)
+    second = second - hours * 3600
+    const mimute = Math.floor(second / 60)
+    second = second - mimute * 60
+    return ('0' + mimute).slice(-2) + ':' + ('0' + second).slice(-2)
+  } else {
+    return '00:00'
+  }
+}
+
+const onTarget = () => {
+  if (props.disabled) return
+  return isPlay.value ? onPause() : onPlay()
+}
+
+const onPause = () => {
+  isPlay.value = false
+  onCancelLoopPlayCut()
+  AUDIO.value ? AUDIO.value.pause() : onMessage('音频加载失败', 3)
+  emit('pause')
+  clearTimeUpdateTime()
+  return false
+}
+
+const onPlay = (t) => {
+  isEnded.value = false
+  if (t !== 1) {
+    listenEndTime.value = null
+  }
+  if (!AUDIO.value || AUDIO.value.readyState === 0) {
+    onMessage('音频加载失败', 3)
+    isError.value = true
+    emit('error')
+    return
+  } else {
+    isError.value = false
+  }
+
+  if (isNumber(cutATime.value) && isNumber(cutBTime.value)) {
+    onLoopPlayCut()
+  }
+  isPlay.value = true
+  AUDIO.value.play()
+  emit('play')
+  initUpdateTime()
+  return true
+}
+
+const onLoad = () => {
+  isLoopPlay.value = false
+  isPlay.value = false
+  AUDIO.value ? AUDIO.value.load() : onMessage('音频加载失败', 3)
+}
+
+const onEnded = () => {
+  isEnded.value = true
+  onPause()
+  emit('ended')
+  if (props.loop) {
+    onPlay()
+  }
+  if (isLoopPlay.value) {
+    onPlay()
+  }
+}
+
+const clearTimeUpdateTime = () => {
+  if (timeUpdateTime.value) {
+    clearInterval(timeUpdateTime.value)
+  }
+}
+
+const initUpdateTime = () => {
+  const audio = AUDIO.value
+  clearTimeUpdateTime()
+  timeUpdateTime.value = setInterval(() => {
+    onTimeupdate({target: audio})
+  }, 15)
+}
+
+const onTimeupdate = (res) => {
+  if (durationTime.value === 0) {
+    if (res.target.duration.toString() !== 'Infinity' && res.target.duration > 0) {
+      durationTime.value = res.target.duration
+      duration.value = realFormatSecond(durationTime.value)
+    }
+  }
+  const currentTimeVal = res.target.currentTime
+  currentTime.value = realFormatSecond(currentTimeVal)
+  let progress = 0
+  if (durationTime.value) {
+    progress = getProgress(currentTimeVal)
+    if (isCutA.value) {
+      cutAPro.value = progress
+    }
+    if (isCutB.value) {
+      cutBPro.value = progress
+    }
+    emit('timeupdate', currentTimeVal, progress)
+  } else {
+    emit('timeupdate', currentTimeVal, null)
+  }
+  if (listenEndTime.value && currentTimeVal >= listenEndTime.value) {
+    onPause()
+    listenEndTime.value = null
+  }
+
+  isCutA.value = false
+  isCutB.value = false
+
+  isDJ.value = (cutBPro.value || cutBPro.value) && (cutBPro.value - cutAPro.value) <= 16
+  if (isLoopPlay.value && !isDrag.value && isNumber(cutBTime.value) && currentTimeVal >= cutBTime.value) {
+    return AUDIO.value.currentTime = cutATime.value
+  }
+  if (isPlayOnceCut.value && !isDrag.value && isNumber(cutBTime.value) && currentTimeVal >= cutBTime.value) {
+    onPause()
+    isPlayOnceCut.value = false
+    return AUDIO.value.currentTime = cutBTime.value
+  }
+  proVal.value = progress
+  emit('timeupdate', res.target.currentTime)
+
+  // 判断已经播放到那一句了
+  if (sentences.value && props.listenText && !listenEndTime.value) {
+    let currentIndex = -1
+    sentences.value.map((item, index) => {
+      const BeginTime = item.start
+      const EndTime = item.end
+      if (currentTimeVal >= BeginTime && currentTimeVal <= EndTime) {
+        currentIndex = index
+      }
+    })
+    if (currentIndex > -1 && currentIndex_old.value !== currentIndex) {
+      currentIndex_old.value = currentIndex
+      if (listenActiveItem.value) {
+        listenActiveItem.value.classList.remove('active')
+      }
+      const el = document.getElementsByClassName('ha-listen-' + audio_listen_id.value + '-' + currentIndex)
+      if (el) {
+        const activeEl = el[0]
+        activeEl.classList.add('active')
+        listenActiveItem.value = activeEl
+      }
+    }
+  }
+}
+
+const onLoadedmetadata = (res) => {
+  durationTime.value = res.target.duration
+  if (res.target.duration.toString() === 'Infinity') {
+    durationTime.value = 0
+  }
+  duration.value = realFormatSecond(durationTime.value)
+}
+
+const getProgress = (currentTime) => {
+  return parseInt(currentTime / durationTime.value * 100)
+}
+
+const setTime = (val) => {
+  if (AUDIO.value) {
+    AUDIO.value.currentTime = AUDIO.value.currentTime + val
+  }
+}
+
+const setCurrentTime = (t) => {
+  if (AUDIO.value) {
+    AUDIO.value.currentTime = t
+    proVal.value = getProgress(t)
+    currentTime.value = realFormatSecond(t)
+  }
+}
+
+const setVolume = (val) => {
+  voiceProVal.value = val * 100
+  if (AUDIO.value) {
+    AUDIO.value.volume = val
+  }
+}
+
+const isNumber = (val) => {
+  return typeof val === 'number'
+}
+
+const onCutA = (time, bool) => {
+  return new Promise((resolve) => {
+    isCutA.value = true
+    cutATime.value = !isNumber(cutATime.value) ? (AUDIO.value.currentTime + (time || 0)) : (time || AUDIO.value.currentTime)
+    if (bool) {
+      cutATime.value = time || 0
+    }
+    if (isNumber(cutATime.value) && cutATime.value < 0) {
+      cutATime.value = 0
+    }
+    cutAPro.value = proVal.value
+    if (isNumber(cutATime.value) && isNumber(cutBTime.value) && cutATime.value > cutBTime.value) {
+      cutBTime.value = null
+    }
+    isDJ.value = (cutBPro.value || cutBPro.value) && (cutBPro.value - cutAPro.value) <= 12
+    AUDIO.value.currentTime = cutATime.value
+    setTimeout(() => resolve(), 320)
+  })
+}
+
+const onCutB = (time, bool) => {
+  return new Promise((resolve) => {
+    isCutB.value = true
+    cutBTime.value = !isNumber(cutBTime.value) ? (AUDIO.value.currentTime + (time || 0)) : (time || AUDIO.value.currentTime)
+    if (bool) {
+      cutBTime.value = time || 0
+    }
+    if (isNumber(cutBTime.value) && cutBTime.value > durationTime.value) {
+      cutBTime.value = durationTime.value
+    }
+    cutBPro.value = proVal.value
+    if (!isNumber(cutATime.value) || (isNumber(cutATime.value) && cutATime.value > cutBTime.value)) {
+      cutATime.value = 0
+      cutAPro.value = 0
+    }
+    isDJ.value = (cutBPro.value || cutBPro.value) && (cutBPro.value - cutAPro.value) <= 12
+    AUDIO.value.currentTime = cutBTime.value
+    setTimeout(() => resolve(), 320)
+  })
+}
+
+const onCut = (val, time, bool) => {
+  return new Promise((resolve, reject) => {
+    if (!AUDIO.value) return
+    const fn = val === 'A' ? onCutA : onCutB
+    fn(time, bool).then(resolve).catch(reject)
+  })
+}
+
+const onCancelCut = () => {
+  cutATime.value = null
+  cutAPro.value = 0
+  cutBTime.value = null
+  cutBPro.value = 0
+}
+
+const onLoopPlayCut = () => {
+  isLoopPlay.value = true
+  if (AUDIO.value.currentTime >= cutBTime.value || AUDIO.value.currentTime <= cutATime.value) {
+    AUDIO.value.currentTime = cutATime.value
+  }
+}
+
+const onCancelLoopPlayCut = () => {
+  isLoopPlay.value = false
+}
+
+const getCut = () => {
+  return {
+    cutA: cutATime.value,
+    cutB: cutBTime.value
+  }
+}
+
+const onMessage = (str, n) => {
+  if (loadCount.value <= 3) {
+    onLoad()
+    loadCount.value++
+  }
+}
+
+const listenMouseDown = () => {
+  if (props.disabled) return
+  if (AUDIO.value) {
+    AUDIO.value.pause()
+  }
+  isDrag.value = true
+}
+
+const listenMouseUp = () => {
+  if (props.disabled) return
+  setTimeout(() => {
+    if (isPlay.value && AUDIO.value) {
+      AUDIO.value.play()
+    }
+    isDrag.value = false
+  }, 500)
+}
+
+const listenOnline = () => {
+  setTimeout(() => {
+    if (isPlay.value) {
+      onPlay()
+    }
+  }, 1000)
+}
+
+const listenOffline = () => {
+  isError.value = true
+  emit('error', '网络连接已断开')
+}
+
+const listanKeyup = (e) => {
+  const code = e.keyCode
+  // 空格键 【播放/暂停】
+  if (code === 32 && props.control.includes('space')) {
+    onTarget()
+  }
+  // 右键 【前进】
+  if (code === 39 && props.control.includes('right')) {
+    setTime(5)
+  }
+  // 左键 【后退】
+  if (code === 37 && props.control.includes('left')) {
+    setTime(-5)
+  }
+  // 上键 【加音量】
+  if (code === 38 && AUDIO.value && props.control.includes('up')) {
+    const vol = (AUDIO.value.volume || 0.0) + 0.1
+    if (vol > 1 || vol < 0) return
+    setVolume(vol)
+  }
+  // 下键 【减音量】
+  if (code === 40 && AUDIO.value && props.control.includes('down')) {
+    const vol = (AUDIO.value.volume || 1) - 0.1
+    if (vol > 1 || vol < 0) return
+    setVolume(vol)
+  }
+  // A截取
+  if (
+    code === 65 &&
+    props.control.includes('A') &&
+    ((cutATime.value && cutBTime.value) ? cutATime.value < cutBTime.value : true)
+  ) {
+    onCut('A')
+  }
+  // B截取
+  if (code === 66 && props.control.includes('B') && cutATime.value) {
+    onCut('B')
+  }
+}
+
+const download = () => {
+  downloadLoading.value = true
+  let url = props.src
+  if (url.indexOf('https') < 0) {
+    url = url.replace(/http/, 'https')
+  }
+  const name = props.downloadName || '音频文件'
+  downloadFile(url, name).catch(() => {
+    console.error('下载失败')
+  }).finally(() => {
+    downloadLoading.value = false
+  })
+}
+
+const downloadFile = (url, filename) => {
+  return new Promise(function(resolves, inject) {
+    getBlob(url).then(function(blob) {
+      saveAs(blob, filename)
+    }).catch(inject)
+    function getBlob(url) {
+      return new Promise(function(resolve) {
+        const xhr = new XMLHttpRequest()
+        xhr.open('GET', url, true)
+        xhr.responseType = 'blob'
+        xhr.onload = function() {
+          if (xhr.status === 200) {
+            resolve(xhr.response)
+          }
+        }
+        xhr.onerror = function(e) {
+          inject(e)
+        }
+        xhr.send()
+      })
+    }
+    function saveAs(blob, filename) {
+      if (window.navigator.msSaveOrOpenBlob) {
+        navigator.msSaveBlob(blob, filename)
+      } else {
+        const link = document.createElement('a')
+        const body = document.querySelector('body')
+        link.href = window.URL.createObjectURL(blob)
+        link.download = filename
+        link.style.display = 'none'
+        body.appendChild(link)
+        link.click()
+        body.removeChild(link)
+        window.URL.revokeObjectURL(link.href)
+      }
+      resolves('success')
+    }
+  })
+}
+
+const setListenId = (id, type) => {
+  _xid.value = id
+  _xtype.value = type
+}
+
+const getListenText = () => {
+  if (!isListenTextShow.value) {
+    return
+  }
+  const xid = props.xid || _xid.value
+  const xtype = props.xtype || _xtype.value
+  if (!xid || !xtype) {
+    return console.log('xid | xtype 没有值', xid, xtype)
+  }
+  const key = audio_listen_id.value = ['IELTS', xid, xtype].join('-')
+  listenTextLoading.value = true
+  // 这里应该调用API获取文本，暂时使用模拟数据
+  setTimeout(() => {
+    sentences.value = []
+    listenTextLoading.value = false
+  }, 1000)
+}
+
+const onListenTextShow = () => {
+  isListenTextShow.value = !isListenTextShow.value
+  if (isListenTextShow.value) {
+    getListenText()
+  }
+}
+
+const hwkAudioListenItemClick = (item, i) => {
+  listenEndTime.value = item.end
+  setCurrentTime(item.start)
+  if (listenActiveItem.value) {
+    listenActiveItem.value.classList.remove('active')
+  }
+  const el = document.getElementsByClassName('ha-listen-' + audio_listen_id.value + '-' + i)
+  if (el) {
+    const activeEl = el[0]
+    activeEl.classList.add('active')
+    listenActiveItem.value = activeEl
+  }
+  onPlay(1)
+}
+
+const playbackRate = (n) => {
+  if (AUDIO.value) {
+    AUDIO.value.playbackRate = n
+  }
+}
+
+// Lifecycle
+onMounted(() => {
+  const audio = AUDIO.value
+  if (audio) {
+    // 加载音量
+    setVolume(audio.volume || 1)
+    // 音频播放检查是否自动播放
+    const IOS = !!navigator.userAgent.match(/\(i[^;]+;( U;)? CPU.+Mac OS X/)
+    if (props.autoplay) {
+      audio.addEventListener('canplay', function() {
+        onPlay()
+      })
+      if (IOS) {
+        window.onmousedown = function() {
+          onPlay()
+          window.onmousedown = null
+        }
+        window.ontouchstart = function() {
+          onPlay()
+          window.ontouchstart = null
+        }
+      }
+    }
+  }
+  // 网络连接
+  window.addEventListener('online', listenOnline)
+  // 网络断开
+  window.addEventListener('offline', listenOffline)
+  // 监听按键
+  if (Array.isArray(props.control)) {
+    window.addEventListener('keyup', listanKeyup)
+  }
+  // 监听ESC键取消截取
+  window.addEventListener('keyup', function(e) {
+    if (e.keyCode === 27 && (cutATime.value || cutBPro.value)) {
+      onCancelCut()
+    }
+  })
+  // 监听鼠标事件
+  document.addEventListener('mousedown', (e) => {
+    if (isListenTextShow.value) return
+    mouse.value = {x: (e.clientX - 460) + 'px', y: (e.clientY + 40) + 'px'}
+  })
+  document.addEventListener('mouseup', (e) => {
+    menuShow.value = false
+  })
+  document.addEventListener('touchstart', (e) => {
+    if (isListenTextShow.value) return
+    if (e.changedTouches && e.changedTouches[0]) {
+      const touch = e.changedTouches[0]
+      mouse.value = {x: (touch.clientX - 460) + 'px', y: (touch.clientY + 40) + 'px'}
+    }
+  })
+  // 检查是否显示听力文本提示
+  const is = localStorage.getItem('hwk-listen-text')
+  if (is) {
+    isListengifShow.value = false
+  } else if (props.listenText && !window.isListengifShow && props.ismodel) {
+    isListengifShow.value = true
+  }
+})
+
+onUnmounted(() => {
+  // 清理事件监听器
+  window.removeEventListener('online', listenOnline)
+  window.removeEventListener('offline', listenOffline)
+  window.removeEventListener('keyup', listanKeyup)
+  clearTimeUpdateTime()
+})
+
+// Expose methods
+defineExpose({
+  onPlay,
+  onPause,
+  onLoad,
+  setTime,
+  setVolume,
+  onCut,
+  onCancelCut,
+  getCut,
+  playbackRate
+})
+</script>
+
+<style scoped>
+.sass-audio-player {
+  display: flex;
+  align-items: center;
+  padding: 10px;
+  background: #f5f5f5;
+  border-radius: 4px;
+}
+
+.sass-audio-info {
+  margin-right: 10px;
+  font-size: 14px;
+  color: #606266;
+}
+
+.audio-player-icon {
+  margin-right: 10px;
+  cursor: pointer;
+  font-size: 20px;
+}
+
+.audio-player-content {
+  flex: 1;
+}
+
+.audio-player-progress {
+  margin-bottom: 5px;
+}
+
+.progress-bar {
+  width: 100%;
+  height: 6px;
+  background: #e4e7ed;
+  border-radius: 3px;
+  position: relative;
+  cursor: pointer;
+}
+
+.progress-inner {
+  height: 100%;
+  background: #409eff;
+  border-radius: 3px;
+}
+
+.cut-point {
+  position: absolute;
+  top: -3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #409eff;
+  cursor: pointer;
+}
+
+.cut-a {
+  background: #67c23a;
+}
+
+.cut-b {
+  background: #f56c6c;
+}
+
+.progress-time {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #909399;
+  margin-top: 5px;
+}
+
+.audio-player-controls {
+  display: flex;
+  align-items: center;
+  margin-top: 5px;
+}
+
+.volume-control {
+  display: flex;
+  align-items: center;
+}
+
+.volume-control i {
+  margin-right: 5px;
+  font-size: 14px;
+}
+
+.volume-bar {
+  width: 80px;
+  height: 4px;
+  background: #e4e7ed;
+  border-radius: 2px;
+  position: relative;
+  cursor: pointer;
+}
+
+.volume-inner {
+  height: 100%;
+  background: #409eff;
+  border-radius: 2px;
+}
+
+.sass-audio-player.dark {
+  background: #303133;
+  color: #fff;
+}
+
+.sass-audio-player.error {
+  border: 1px solid #f56c6c;
+}
+</style>

@@ -1,0 +1,35 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: system-update-dialog
+export default {
+    props: ['img'],
+    data(){
+        return {
+            show: false,
+            role: []
+        }
+    },
+    mounted(){
+        // this.show = localStorage.getItem('system-update-status') !== '1'
+        // if(this.show){
+        //     this.$refs.dialog.show()
+        // }
+        // 取消不显示了
+    },
+    methods: {
+        confirm(){
+            this.$refs.dialog.loading(false)
+            window.open('/org/help/index.html?terminal=1#/articles?id=201', '_blank')
+            this.close()
+        },
+        close(){
+            this.$refs.dialog.hide()
+            localStorage.setItem('system-update-status', '1')
+        }
+    },
+    template: `<z-dialog ref="dialog" custom-class="system-update-dialog" title="" width="820px" :cancel-hide="true" confirm-text="查看详情" @confirm="confirm">
+            <i class="el-icon-close system-update-dialog-close" @click="close"></i>
+            <img :src="img" style="width: 100%">
+        </z-dialog>`
+};
+</script>

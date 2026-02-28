@@ -1,0 +1,57 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: head-img
+export default {
+    props: {
+        src: {
+            type: String,
+            default: ''
+        },
+        showname: {
+            type: Boolean,
+            default: false,
+        },
+        name: {
+            type: String,
+            default: ''
+        },
+        shape: {//el-avatar的属性，头像形状
+            type: String,
+            default: 'circle', //dark
+        },
+        size: {//el-avatar的属性，头像大小
+            type: [String, Number],
+            default: 30
+        }
+    },
+    data(){
+        return {
+            // nameStr:"",
+        }
+    },
+    mounted(){
+        // if(/[\u4E00-\u9FA5]+/g.test(this.name)){
+        //     this.nameStr = this.name.slice(-2)
+        // }else{
+        //     this.nameStr = this.name.substring(0,1)
+        // }
+    },
+    computed: {
+        nameStr(){
+            if(this.name){
+                if(/[\u4E00-\u9FA5]+/g.test(this.name)){
+                    return this.name.slice(-2)
+                }else{
+                    return this.name.substring(0,1)
+                }
+            }
+        }
+    },
+    template:`
+        <div class="flexDiv">
+            <el-avatar :shape="shape" :size="parseInt(size)" :style="'min-width:'+size+'px;font-size:'+size/4+'px;'" :src="src">{{nameStr}}</el-avatar>
+            <p v-if="showname" class="fc-gray-deep fontSize12 marginLeft5">{{name}}</p>
+        </div>
+    `
+};
+</script>

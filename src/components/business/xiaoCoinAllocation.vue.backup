@@ -1,0 +1,486 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: xiao-coin-allocation
+export default {
+    props: {
+        coinnum: {
+            type: [Number,String],
+            default: 0
+        },
+        coinnum1: {
+            type: [Number,String],
+            default: 0
+        },
+        role: {
+            type: [Number,String],
+            default: 0
+        },
+    },
+    data() {
+        return {
+            tabactiveName: '1',
+            viewActive: 1,
+            teacherList: [],
+            selectTeachers: [],
+            teacherList: [],
+            selectclzs: [],
+            selectStu: [],
+            allocationCoinTea: '',
+            allocationCoinStu: '',
+            allocationData: [],
+            recordData: [],
+            pageid: 1,
+            pagesize: 20,
+            total: 0,
+            recordDetailData: [],
+            detail_pageid: 1,
+            detail_pagesize: 20,
+            detail_total: 0,
+            clzList: [],
+            teaList: [],
+            stuList: [],
+            teaMax: 0,
+            stuMax: 0,
+            z_getDate,
+            loading: false,
+        }
+    },
+    mounted(){
+        // this.showDialog()
+        this.getAllClz()
+        this.getAllTea()
+    },
+    methods: {
+        initData(){
+            this.selectTeachers = []
+            this.selectclzs = []
+            this.selectStu = []
+            this.teaMax = 0
+            this.allocationCoinTea = ''
+            this.allocationCoinStu = ''
+            this.viewActive = 1
+            // this.tabactiveName = '1'
+        },
+        // 获取所有班级
+        getAllClz(){
+            z_get('/rest/opp/clz/list/page/by/role',{dlall: 1},(res)=>{
+                this.clzList = res.data || []
+            })
+        },
+        // 获取所有老师
+        getAllTea(){
+            z_get('/rest/opp/teacher/list',{dlall: 1},(res)=>{
+                this.teaList = res.data || []
+            })
+        },
+        showDialog(){
+            if(this.$refs.coinallocation){
+                this.$refs.coinallocation.show()
+            }
+        },
+        hideDialog(){
+            this.tabactiveName = '1'
+            this.viewActive = 1
+            if(this.$refs.coinallocation){
+                this.$refs.coinallocation.hide()
+            }
+        },
+        // tab 切换
+        handleTabClick(tab, event){
+            this.tabactiveName = tab.name
+        },
+        goback(type){
+            this.viewActive = type
+        },
+        handleAllocationRecord(){
+            this.viewActive = 2
+            this.getAllocationRecord()
+        },
+        // 获取分配记录
+        getAllocationRecord(){
+            var params = {
+                pageid: this.pageid,
+                pagesize: this.pagesize,
+            }
+            z_get('/rest/opp/org/coin/allocation/list',params,(res)=>{
+                this.recordData = res.data || []
+                if(res.pages){
+                    this.total = res.pages.total
+                }
+            })
+        },
+        // 切换分页
+        handleCurrentChange(val){
+            this.pageid=val;
+            this.getAllocationRecord()
+        },
+        // 分页设置
+        handleSizeChange(val){
+            this.pageid=1;
+            this.pagesize = val;
+            this.getAllocationRecord()
+        },
+        // 获取分配记录详情
+        getRecordDetail(id){
+            this.viewActive = 3
+            var params = {
+                id: id,
+                pageid: this.detail_pageid,
+                pagesize: this.detail_pagesize,
+            }
+            z_get('/rest/opp/org/coin/allocation/list/detail',params,(res)=>{
+                this.recordDetailData = res.data || []
+                if(res.pages){
+                    this.detail_total = res.pages.total
+                }
+            })
+        },
+        // 分配记录详情 切换分页
+        handleCurrentChange1(val){
+            this.detail_pageid=val;
+            this.getAllocationRecord()
+        },
+        // 分配记录详情 分页设置
+        handleSizeChange1(val){
+            this.detail_pageid=1;
+            this.detail_pagesize = val;
+            this.getAllocationRecord()
+        },
+        // 选择老师
+        handlechangeTea(){
+            this.setTeaMax()
+        },
+        // 选择学生
+        handlechangeStu(){
+            this.setStuMax()
+        },
+        // 设置 最大可输入
+        setTeaMax(){
+            if(this.selectTeachers && this.selectTeachers.length){
+                this.teaMax = Math.floor(this.coinnum / this.selectTeachers.length)
+            }else{
+                this.teaMax = this.coinnum
+            }
+            if(this.teaMax < this.allocationCoinTea){
+                this.allocationCoinTea = this.teaMax
+            }
+        },
+        // 设置 最大可输入
+        setStuMax(){
+            if(this.selectStu && this.selectStu.length){
+                this.stuMax = Math.floor(this.coinnum / this.selectStu.length)
+            }else{
+                this.stuMax = Math.floor(this.coinnum / (this.stuList.length || 0))
+            }
+            if(this.stuMax < this.allocationCoinStu){
+                this.allocationCoinStu = this.stuMax
+            }
+        },
+        // 填写分配 老师 的校币数量
+        allocationCoinChangeTea(val){
+            val = val.replace(/[^0-9]/g, '')
+            if(this.teaMax >= val){
+                this.allocationCoinTea = val
+            }else{
+                this.allocationCoinTea = this.teaMax
+            }
+        },
+        // 填写分配 学生 的校币数量
+        allocationCoinChangeStu(val){
+            val = val.replace(/[^0-9]/g, '')
+            if(this.stuMax >= val){
+                this.allocationCoinStu = val
+            }else{
+                this.allocationCoinStu = this.stuMax
+            }
+        },
+        // 分配校币
+        handleallocation(){
+            if(this.loading){
+                return
+            }
+            var params = {}
+            if(this.tabactiveName == 1){
+                if(!this.selectTeachers.length){
+                    this.$message.error($i18n('请选择需要分配校币的老师'))
+                    return
+                }
+                if(!this.allocationCoinTea || Number(this.allocationCoinTea) == 0){
+                    this.$message.error($i18n('请输入每个所选账号需要分配的校币数量'))
+                    return
+                }
+                params = {
+                    type: this.tabactiveName,
+                    num: this.allocationCoinTea,
+                    teacherids: this.selectTeachers.join(),
+                }
+            }else{
+                if(!this.selectStu.length && !this.stuList.length){
+                    this.$message.error($i18n('请选择需要分配校币的学生'))
+                    return
+                }
+                if(!this.allocationCoinStu || Number(this.allocationCoinStu) == 0){
+                    this.$message.error($i18n('请输入每个所选账号需要分配的校币数量'))
+                    return
+                }
+                var stuids = []
+                if(!this.selectStu.length){
+                    this.stuList.map(item=>{
+                        stuids.push(item.id)
+                    })
+                }
+                params = {
+                    type: this.tabactiveName,
+                    num: this.allocationCoinStu,
+                    // clzids: this.selectclzs.join(),
+                    studentids: this.selectStu.length?this.selectStu.join():stuids.join(),
+                }
+            }
+            this.loading = true
+            z_post('/rest/opp/org/coin/allocation',params,res=>{
+                this.loading = false
+                if(res.success){
+                    this.selectTeachers = []
+                    this.selectStu = []
+                    this.stuList = []
+                    this.$message.success($i18n('k1125'))
+                    this.$emit('allocation')
+                    this.initData()
+                }else{
+                    this.$message.success(res.message || $i18n('k1126'))
+                }
+            })
+        },
+        // 获取班级的学生
+        handleSelectclzsChange(){
+            if(!this.selectclzs.length){
+                this.stuList = []
+                return
+            }
+            var params = {
+                clzids: this.selectclzs.join(),
+                dlall: 1,
+            }
+            z_get('/rest/opp/org/stu/list',params,res=>{
+                this.stuList = res.data
+                this.setStuMax()
+            })
+        },
+    },
+    template: `
+        <div class="xiao-coin-allocation">
+            <div class="x-color-7 x-pointer x-line-1" style="border-radius: 16px;height:32px;line-height:32px;padding: 0 12px;background-color: #E7EEFF;" @click="showDialog">{{$t('k2610')}}</div>
+            <z-dialog ref="coinallocation" custom-class="coin-allocation-dialog" width="600px">
+                <!-- 分配 -->
+                <div v-if="viewActive == 1">
+                    <div class="coinallocation-top">
+                        <div class="coinallocation-top-content flexDivBetween">
+                            <div class="flexDivStart">
+                                <div class="xiao-color-1 fontSize18 bold">{{$t('校币分配')}}</div>
+                                <div class="xiao-margin-l-14 flexDivStart coinallocation-coinnum">
+                                    <img class="icon_coin_2 xiao-margin-r-14" src="/org/image/icon_coin_2.png" />
+                                    <div>{{coinnum}}</div>
+                                </div>
+                            </div>
+                            <div><img class="icon_cha" src="/org/image/icon_cha.png" @click="hideDialog" /></div>
+                        </div>
+                    </div>
+                    <div class="coinallocation-bottom">
+                        <div class="flexDivBetween coinallocation-bottom-top custom-style-tab xiao-padding-l-20 xiao-padding-r-20">
+                            <el-tabs v-model="tabactiveName" @tab-click="handleTabClick">
+                                <el-tab-pane :label="$t('role.teacher')" name="1"></el-tab-pane>
+                                <el-tab-pane :label="$t('role.student')" name="2"></el-tab-pane>
+                            </el-tabs>
+                            <div class="coinallocation-filter flexDivStart x-pointer" @click="handleAllocationRecord">
+                                <img class="icon_filter" src="/org/image/icon_filter.png" />
+                                <img class="icon_filter_active" src="/org/image/icon_filter_active.png" />
+                                <div>{{$t('分配记录')}}</div>
+                            </div>
+                        </div>
+                        <div class="x-padding-20">
+                            <!-- 给老师分配 -->
+                            <div v-if="tabactiveName === '1'">
+                                <div>
+                                    <span class="x-color-1 fontSize14 bold xiao-margin-r-8">{{$t('选择老师')}}</span>
+                                    <span class="x-color-6 fontSize14">{{$t('已选择')}}: {{selectTeachers.length}}</span>
+                                </div>
+                                <div class="xiao-margin-t-10">
+                                    <el-select size="mini" v-model="selectTeachers" filterable @change="handlechangeTea" multiple :placeholder="$t('选择老师')" style="width: 100%;">
+                                        <el-option
+                                        v-for="item in teaList"
+                                        :key="item.id"
+                                        :label="item.name"
+                                        :value="item.id">
+                                        </el-option>
+                                    </el-select>
+                                </div>
+                                <div class="xiao-margin-t-10">
+                                    <span class="x-color-1 fontSize14 bold xiao-margin-r-8">{{$t('分配数量（人均）')}}</span>
+                                    <span class="x-color-6 fontSize14">{{$t('最大可输入')}} {{teaMax}}</span>
+                                </div>
+                                <div class="xiao-margin-t-10">
+                                    <el-input size="mini" v-model="allocationCoinTea" :maxlength="String(teaMax).length" @input="allocationCoinChangeTea" :placeholder="$t('请输入分配数量')" style="width: 50%;"></el-input>
+                                </div>
+                                <div style="height: 50px;"></div>
+                                <div class="flexDivEnd">
+                                    <div class="new-btn gray-btn-new" @click="hideDialog">{{$t('k210')}}</div>
+                                    <div class="new-btn blue-btn-new" v-loading="loading" @click="handleallocation">{{$t('k209')}}</div>
+                                </div>
+                            </div>
+                            <!-- 给学生分配 -->
+                            <div v-if="tabactiveName === '2'">
+                                <el-row :gutter="20">
+                                    <el-col :span="24">
+                                        <div>{{$t('选择班级')}}</div>
+                                        <div class="xiao-margin-t-10">
+                                            <el-select size="mini" v-model="selectclzs" filterable @change="handleSelectclzsChange" multiple :placeholder="$t('k363')" style="width: 100%;">
+                                                <el-option
+                                                v-for="item in clzList"
+                                                :key="item.id"
+                                                :label="item.name"
+                                                :value="item.id">
+                                                </el-option>
+                                            </el-select>
+                                        </div>
+                                    </el-col>
+                                    <!--
+                                    <el-col :span="12">
+                                        <div>选择行政班</div>
+                                        <div class="xiao-margin-t-10">
+                                            <el-select size="mini" filterable v-model="selectTeachers" multiple placeholder="请选择" style="width: 100%;">
+                                                <el-option
+                                                v-for="item in teacherList"
+                                                :key="item.id"
+                                                :label="item.name"
+                                                :value="item.id">
+                                                </el-option>
+                                            </el-select>
+                                        </div>
+                                    </el-col>
+                                    <el-col :span="12">
+                                        <div>选择课程班</div>
+                                        <div class="xiao-margin-t-10">
+                                            <el-select size="mini" filterable v-model="selectTeachers" multiple placeholder="请选择" style="width: 100%;">
+                                                <el-option
+                                                v-for="item in teacherList"
+                                                :key="item.id"
+                                                :label="item.name"
+                                                :value="item.id">
+                                                </el-option>
+                                            </el-select>
+                                        </div>
+                                    </el-col>-->
+                                </el-row>
+                                
+                                <div class="xiao-margin-t-10">
+                                    <span class="x-color-1 fontSize14 bold xiao-margin-r-8">{{$t('选择')}}</span>
+                                    <span class="x-color-6 fontSize14">{{$t('已选择')}}: {{selectStu.length?selectStu.length:stuList.length}}</span>
+                                </div>
+                                <el-row :gutter="20" class="xiao-margin-t-10" >
+                                    <el-col :span="24">
+                                        <el-select size="mini" v-model="selectStu" @change="handlechangeStu" filterable :no-data-text="selectclzs.length ? $t('所选班级暂无学生') : $t('请先选择班级')" multiple :placeholder="$t('k779')" style="width: 100%;">
+                                            <el-option
+                                            v-for="item in stuList"
+                                            :key="item.id"
+                                            :label="item.name"
+                                            :value="item.id">
+                                            </el-option>
+                                        </el-select>
+                                    </el-col>
+                                </el-row>
+                                <div class="xiao-margin-t-10">
+                                    <span class="x-color-1 fontSize14 bold xiao-margin-r-8">{{$t('分配数量（人均）')}}</span>
+                                    <span class="x-color-6 fontSize14">{{$t('最大可输入')}} {{stuMax}}</span>
+                                </div>
+                                <el-row :gutter="20" class="xiao-margin-t-10" >
+                                    <el-col :span="12">
+                                        <el-input size="mini" v-model="allocationCoinStu" :maxlength="String(stuMax).length" @input="allocationCoinChangeStu" :placeholder="$t('请输入分配数量')" style="width: 100%;"></el-input>
+                                    </el-col>
+                                    <el-col :span="12">
+                                    </el-col>
+                                </el-row>
+                                <div style="height:50px ;"></div>
+                                <div class="flexDivEnd">
+                                    <div class="new-btn gray-btn-new" @click="hideDialog">{{$t('k210')}}</div>
+                                    <div class="new-btn blue-btn-new" v-loading="loading" @click="handleallocation">{{$t('k209')}}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- 分配记录 -->
+                <div class="coinallocation-top" v-show="viewActive == 2">
+                    <div class="coinallocation-top-content coinallocation-top-content-2 flexDivBetween">
+                        <div class="flexDivStart x-pointer" @click="goback(1)">
+                            <i class="xiao-color-1 fontSize18 bold el-icon-arrow-left"></i>
+                            <div class="xiao-color-1 fontSize18 bold">{{$t('分配记录')}}</div>
+                        </div>
+                        <div><img class="icon_cha" src="/org/image/icon_cha.png" @click="hideDialog" /></div>
+                    </div>
+                    <div class="coinallocation-bottom x-padding-20">
+                        <div class="coinallocation-bottom-tablebox">
+                            <el-table :data="recordData" border size="mini">
+                                <empty1 slot="empty" img="/org/image/empty2.png" width="138px" style="margin: 100px 0">{{$t('k1442')}}</empty1>
+                                <el-table-column prop="accountName" align="center" header-align="center" :label="$t('k120')" width="120"></el-table-column>
+                                <el-table-column prop="ctime" align="center" header-align="center" :label="$t('k7926')" width="150">
+                                    <template slot-scope="scope">
+                                        <span>{{ z_getDate(scope.row.ctime,true,false) }}</span>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column prop="role" align="center" header-align="center" :label="$t('分配角色')">
+                                    <template slot-scope="scope">
+                                        <span v-if="scope.row.role == 1">{{ $t('role.teacher') }}</span>
+                                        <span v-if="scope.row.role == 2">{{ $t('role.student') }}</span>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column prop="count" align="center" header-align="center" :label="$t('分配总数')"></el-table-column>
+                                <el-table-column align="center" header-align="center" :label="$t('分配详情')">
+                                    <template slot-scope="scope">
+                                        <span class="x-color-blue x-pointer" @click="getRecordDetail(scope.row.id)">{{ $t('k267') }}</span>
+                                    </template>
+                                </el-table-column>
+                            </el-table>
+                        </div>
+                        <el-pagination style="margin-top: 15px;" @size-change="handleSizeChange" @current-change="handleCurrentChange"
+                            :current-page="pageid" :page-sizes="[10, 15, 20, 50]"
+                            :page-size="pagesize" layout="total, sizes, prev, pager, next, jumper" :total="total">
+                        </el-pagination>
+                        <div style="height: 50px;"></div>
+                        <div class="flexDivEnd">
+                            <div class="new-btn blue-btn-new" @click="goback(1)">{{$t('k3187')}}</div>
+                        </div>
+                    </div>
+                </div>
+                <!-- 分配记录详情 -->
+                <div class="coinallocation-top" v-show="viewActive == 3">
+                    <div class="coinallocation-top-content coinallocation-top-content-2 flexDivBetween">
+                        <div class="flexDivStart x-pointer" @click="goback(2)">
+                            <i class="xiao-color-1 fontSize18 bold el-icon-arrow-left"></i>
+                            <div class="xiao-color-1 fontSize18 bold">{{$t('分配记录详情')}}</div>
+                        </div>
+                        <div><img class="icon_cha" src="/org/image/icon_cha.png" @click="hideDialog" /></div>
+                    </div>
+                    <div class="coinallocation-bottom x-padding-20">
+                        <div class="coinallocation-bottom-tablebox">
+                            <el-table :data="recordDetailData" border size="mini">
+                                <empty1 slot="empty" img="/org/image/empty2.png" width="138px" style="margin: 100px 0">{{$t('k1442')}}</empty1>
+                                <el-table-column prop="accountName" align="center" header-align="center" :label="$t('分配人')" width="120"></el-table-column>
+                                <el-table-column prop="userName" align="center" header-align="center" :label="$t('k2262')" width="120"></el-table-column>
+                                <el-table-column prop="count" align="center" header-align="center" :label="$t('分配数量')"></el-table-column>
+                            </el-table>
+                        </div>
+                        <el-pagination style="margin-top: 15px;" @size-change="handleSizeChange1" @current-change="handleCurrentChange1"
+                            :current-page="detail_pageid" :page-sizes="[10, 15, 20, 50]"
+                            :page-size="detail_pagesize" layout="total, sizes, prev, pager, next, jumper" :total="detail_total">
+                        </el-pagination>
+                        <div style="height: 50px;"></div>
+                        <div class="flexDivEnd">
+                            <div class="new-btn blue-btn-new" @click="goback(2)">{{$t('k3187')}}</div>
+                        </div>
+                    </div>
+                </div>
+            </z-dialog>
+        </div>
+    `
+};
+</script>

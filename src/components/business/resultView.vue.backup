@@ -1,0 +1,438 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: result-view
+export default {
+    props:{
+        'default-student-id': {
+            type: [String, Number],
+            default: null
+        },
+        'isStu': {
+            type:Boolean,
+            default: false
+        },
+        'hidetab': {
+            type:Boolean,
+            default: false
+        },
+        wrong:{
+            type:Boolean,
+            default: false
+        },
+        role:{
+            type:[Number, String],
+            default: 0
+        },
+        rv3: { // 是否添加录屏tab 默认添加 alevel 结果页 不添加
+            type:Boolean,
+            default: true
+        },
+        showComment: { // 是否添加评语tab
+            type:Boolean,
+            default: true
+        },
+    },
+    data() {
+        return {
+            userInfo: {},
+            active: '0',
+            tabs: [],
+            isStudent: true,
+            isTeacher: false,
+            stuList: [],
+            selectStuId: null,
+            dialogImageUrl: null,
+            divLoading:false,
+            dialogVisible_img:false,
+            comments: [],
+            commentLoading: false,
+            isCommentsEmpty: false,
+            showmenu: false,
+            isEtmk: false,
+            ggList: [],
+            international: location.host.indexOf('international') > -1,
+            doing_list:{ 0: $i18n('k12'), 1: $i18n('k240'), 2:$i18n('k1530')},
+            isLogin: false,
+            fenxiLupingPingyu:[],
+            fenxiLupingPingyuValue:"1",
+        }
+    },
+    mounted() {
+        this.teacherId = z_getAccount('id');
+        this.urlParams = getParams('post');
+        this.isEtmk = this.urlParams.etmk == 1 || this.urlParams.source == 2 || this.urlParams.type == 1;
+        this.selectStuId = this.defaultStudentId;
+        this.onTab(this.wrong?1:0);
+        this.isStudent = this.isStu
+        this.isEtmk = !!(location.search && location.search.indexOf('etmk=1') >= 0) || !!(location.search && location.search.indexOf('source=2') >= 0) || !!(location.search && location.search.indexOf('type=1') >= 0)
+        this.isTabInit = false
+        this.initTab();
+        this.initFenxiLupingPingyu();
+    },
+    watch:{
+        role(){
+            this.isTabInit = false
+            this.initTab();
+        }
+    },
+    methods: {
+        initFenxiLupingPingyu(){
+            this.fenxiLupingPingyu = [
+                { label: $i18n('评价分析'), value: '1', icon: '/org/resultBase/image/pingjiafenxi.svg' },
+                { label: $i18n('k1534'), value: '2', icon: '/org/resultBase/image/luping.svg' },
+                { label: $i18n('老师评语'), value: '3', icon: '/org/resultBase/image/pingyu.svg' },
+            ]
+        },
+        // 记录学生是否作答
+        isWhite(){
+            const val = this.stuList.filter(ite=>ite.studentid == this.selectStuId)
+            if(val && val[0]){
+                const time = val[0].doing
+                sessionStorage.setItem('isWhite',time)
+            }
+        },
+        setIsStudent(bool){
+            this.isTabInit = false;
+            this.isStudent = bool;
+            this.initTab();
+        },
+        /**
+         * 【注意事项】
+         * 1. <result-view>这个组件有传is-stu 是否是学生，但是包含了 role = 0未登录的状态
+         * 2.如果要获取角色可以通过 role获取，如果role已被watch监听
+         * 3.getStuList是有在老师端和错题里面才调用
+         * 4.巩固训练是通过setQLinks设的数据来判断，如果有数据就显示巩固训练，但是这个方法一定要在initTab后执行，不然会导致巩固训练tab丢失
+         * 5.查看录屏tab，除了学生，未登录，入学模考学生外都可以查看 [0, 5, 100, '0', '5', '100'].indexOf(this.role) < 0， 这里每个人写的不一致，会存在role可能是字符串
+         * 6.如果是学生端打开，可以直接做巩固训练，如果是老师端打开，可以看巩固训练，前提是学生已经完成巩固训练了
+         * */
+        initTab(){
+            this.isLogin = [0, 100, '0', '100'].indexOf(this.role) < 0;
+            this.divLoading = true;
+            this.tabs = [
+                {
+                    icon: '/org/resultBase/image/zuoyejieguo.png',
+                    label: this.international ? $i18n('k1531') : $i18n('k1532'),
+                    value: '0'
+                },
+                {
+                    icon: '/org/resultBase/image/daanjiexi.png',
+                    label: this.international ? $i18n('k1520') : $i18n('k1190'),
+                    value: '1'
+                }
+            ]
+            if((this.isStudent || this.role == 5) && !this.isEtmk && this.showComment){
+                if(this.rv3){
+                    this.tabs.push({
+                        icon: '/org/resultBase/image/zuoyepingyu.png',
+                        label: this.international ? $i18n('k1533') : $i18n('k1515'),
+                        value: '3'
+                    })
+                }
+                this.getComments()
+            }
+            if(!this.isStudent || [0, 5, 100, '0', '5', '100'].indexOf(this.role) < 0){
+                if(this.rv3){
+                    this.tabs.push({
+                        icon: '/org/resultBase/image/datiluping.png',
+                        label: $i18n('k1534'),
+                        value: '2'
+                    })
+                }
+                this.wrong || this.getStuList()
+            }
+            this.isTabInit = true
+
+            if(this.wrong){
+                this.active = this.tabs[1].value
+            }else{
+                this.active = this.tabs[0].value
+            }
+        },
+        getComments(){
+            if(hwk_is_preview()){
+                return
+            }
+            this.commentLoading = true;
+            this.urlParams = getParams('post');
+            if(!this.userInfo.id){
+                this.userInfo['id'] = this.urlParams.stuid
+            }
+            z_get('/rest/opp/hwk/cmts', {
+                hwkid: this.urlParams.typeid || this.urlParams.id || this.urlParams.hwkid,
+                studentid: this.userInfo.id,
+                questionpush: this.urlParams.questionpush || '',
+            }, function (res) {
+                if (res.success) {
+                    this.comments = res.data || [];
+                }
+                this.isCommentsEmpty = this.comments.length === 0
+                this.commentLoading = false
+            }.bind(this))
+        },
+        getStuList(){
+            if(hwk_is_preview()){
+                return
+            }
+            var params = getParams('post');
+            let etmk = params.etmk || params.type;
+            if(params.source == 2){
+                etmk = 1
+            }
+            if(params.push){
+                etmk = ''
+            }
+            z_get('/rest/opp/hwk/stu/list', {
+                hwkid:  params.id || params.typeid || params.hwkid,
+                stuid: params.stuid || '',
+                push: params.push || '',
+                pushtype: params.pushtype || '',
+                pushqtype: params.pushqtype || '',
+                questionpush: params.questionpush || '',
+                etmk: etmk,
+            }, function (res){
+                if(res.success){
+                    this.stuList = this.formatData(res.data || []);
+                    if(this.stuList.length > 0){
+                        // this.stuClick(this.stuList[0])
+                        this.isWhite()
+                    }
+                }
+                setTimeout(function () {
+                    window.dispatchEvent(new Event("resize"))
+                },100)
+            }.bind(this))
+        },
+        formatData(list){
+            list.forEach(function (item){
+                if(item.socre === null || item.socre === -1){
+                    if(item.handin === false){
+                        item.statusStr = item.doing == 0 ? $i18n('k948')/*未作答*/ : $i18n('k751')/*进行中*/;
+                        item.statusClass = item.doing == 0 ? 'danger' : 'warning'
+                        item['sort'] = 1;
+                    }else {
+                        item.statusStr = $i18n('k853')/*待批改*/
+                        item.statusClass = 'danger'
+                        item['sort'] = 2;
+                    }
+                }else{
+                    item.statusStr = item.edcorrectx ? $i18n('k847')/*已批改*/ : item.edbr ? $i18n('k949')/*已查看*/ : '';
+                    if(item.status == 21){
+                        item.statusStr = $i18n('k7997')/*已查阅*/
+                        item.statusClass = 'danger'
+                    }
+                    item.statusClass = item.edcorrectx ? 'success' : item.edbr ? 'info' : '';
+                    item.showScore =  item.socre >= 0;
+                    if(!item.statusStr && item.showScore){
+                        item.statusStr = $i18n('k240')/*已完成*/;
+                        item.statusClass = 'success'
+                    }
+                    item['sort'] = 2;
+                }
+            })
+            list.sort(function (a, b){
+                return  b.sort - a.sort
+            })
+            return list
+        },
+        init(userInfo) {
+            this.urlParams = getParams('post');
+            this.userInfo = userInfo || {};
+            if(typeof(this.userInfo.desc) === 'string' && this.userInfo.desc.trim() == 'null'){
+                this.userInfo.desc = ''
+            }
+            if(!this.userInfo.id){
+                this.userInfo['id'] = this.urlParams.stuid
+            }
+            this.selectStuId = this.userInfo.id;
+            //布置入学模考才调用
+            if(!this.isEtmk && !this.urlParams.questionpush && !hwk_is_preview() && [0, 5, 100].indexOf(this.userInfo.role || this.role) < 0){
+                this.ajaxEdbr()
+            }
+            setTimeout(function (){
+                this.divLoading = false
+            }.bind(this), 500)
+            this.onTab(this.active)
+        },
+        onTab(i) {
+            this.active = i;
+            localStorage.setItem('rv-tab-index', i)
+            this.$emit('change', i * 1);
+            if(i == 3){
+                this.getComments()
+            }
+        },
+        tabClick(value){
+            this.active= value;
+            this.onTab(this.active)
+        },
+        stuClick(item){
+            this.showmenu = false
+            this.divLoading = true
+            this.selectStuId = item.studentid;
+            this.$emit('select', item);
+            this.isWhite()
+        },
+        ajaxEdbr(){
+            z_post('/rest/opp/q/hwk/edbr', {
+                hwkid: this.urlParams.typeid || this.urlParams.id || this.urlParams.hwkid,
+                studentid: this.selectStuId,
+                visitsrc: 'webpc'
+            }, function(res){})
+        },
+        getTime(t) {
+            return z_getDate(t, false, false)
+        },
+        onImgSee(src) {
+            this.dialogVisible_img = true;
+            this.dialogImageUrl = src;
+        },
+        loading(bool){
+            this.divLoading = bool
+        },
+        startTest(url){
+            url = url += '&questionpush=' + (this.urlParams.questionpush || '')
+            window.open(url, '_blank')
+        },
+        seeDetail(url){
+            url = url += '&questionpush=' + (this.urlParams.questionpush || '')
+            window.open(url, '_blank')
+        },
+        setQLinks(list){
+            if(!list || (Array.isArray(list) && list.length === 0)){
+                return
+            }
+            this.interTimer = setInterval(() => {
+                //这里等tab初始化完成
+                if( this.isTabInit){
+                    clearInterval( this.interTimer)
+                    this.ggList = list;
+                    if(!this.isEtmk && list.length > 0){
+                        let has = false;
+                        this.tabs.forEach((item) => {
+                            if(item.index === '4'){
+                                has = true
+                            }
+                        })
+                        if(!has){
+                            this.tabs.push({
+                                icon: '/org/resultBase/image/gunguxunlian.png',
+                                label: $i18n('k1535'),
+                                value: '4'
+                            })
+                        }
+                        this.$forceUpdate()
+                    }
+                }
+            }, 300)
+        }
+    },
+    template: `
+    <div class="result-view" >
+        <!--左侧学生列表-->
+        <div class="result-view-left"  v-if="!isStudent && !wrong">
+               <ul class="rv-stu-list">
+                    <template v-for="(item, i) in stuList">
+                        <li :key="i" class="rv-stu-item" :class="{active: selectStuId === item.studentid}" @click="stuClick(item)">
+                            <head-img :src="item.photourl" :name="item.name" :size="40" :key="item.id"></head-img>
+                            <xx-tag v-if="item.statusStr" size="tiny" :type="item.statusClass" round style="margin-top: -10px;">{{item.statusStr}}</xx-tag>
+                            <xx-text-collapse class="xx-color-text-1 xx-font-T3" style="width:90%;text-align: center;" :content="item.name" ></xx-text-collapse>
+                        </li>
+                    </template>
+               </ul>
+        </div>
+        <div style="flex:1;background: var(--color-bg-1);"> 
+            <!--header-->
+          <div class="result-view-header" v-if="!wrong">
+                <div class="rv-user-name rvh-title">
+                    <xx-text-collapse custom-class="xx-color-text-1 xx-font-H3" style="width:90%;" :content="userInfo.title" ></xx-text-collapse>
+                    <div class="flexDiv xx-font-T3 xx-color-text-3 margin-top-8"> 
+                        <i class="el-icon-time" ></i>
+                        <span :title="userInfo.desc" class=" margin-left-8">{{userInfo.desc || ''}}</span>
+                    </div>
+                     
+                </div>
+                <slot name="button"></slot>
+          </div>
+          <div class="rv-stu-container" v-loading="divLoading">
+                <!--结果页tab-->
+                <div v-if="!wrong" class="flexDivCenter margin-top-16"><xx-private-tabar v-model="active" :options="tabs" style="width:80%;" @change="tabClick"></xx-private-tabar></div>
+                
+                <div class="result-view-right" :class="{student: !isStudent}">
+                    <template v-if="isStudent">
+                         <template v-if="active == 3">
+                            <div class="hwk-comments-view" :style="{background: '#fff', padding: isStudent ? '20px' : 0}">
+                                 <template v-for="item in comments">
+                                    <div class="hwk-comment-item">
+                                        <p style="display: flex;align-items: center;justify-content: space-between;">
+                                            <span style="display: flex;align-items: center">
+                                               <head-img :src="item.teacher && item.teacher.photourl" :name="item.teacher ? item.teacher.name : ''" :size="40"></head-img>
+                                               <div style="margin-left: 10px;line-height: 1.5;">
+                                                    <span style="font-size: 16px;color: var(--color-text-1);font-weight: 500;">{{item.teacher && item.teacher.name}}</span>
+                                                    <p style="color: #A6ABB8;font-size: 12px;">{{getTime(item.ctime)}}</p>
+                                                </div>
+                                            </span>
+                                        </p>
+                                        <p style="margin-top: 10px;line-height: 1.5;font-size: 14px;color: var(--color-text-1);white-space: pre-wrap;">{{item.comments}}</p>
+                                        <template v-for="sitem in item.resources">
+                                               <audio-player
+                                                        v-if="(sitem.format == 'mp3' || sitem.format == 'wav') && sitem.url"
+                                                        style="height: 45px;margin: 10px 0;;border: none;background: #f3f3f3;width: 350px"
+                                                        :is-volume="false"
+                                                        :src="sitem.url"
+                                                        :is-download="false"
+                                                        :key="Math.random()"
+                                               ></audio-player>
+                                               <el-image v-else fit="fill" @click="onImgSee(sitem.url)" class="el-table-btn" style="width: 70px; height: 70px;border: 1px solid #eee;margin-top: 5px;margin-right: 10px" :src="sitem.url"></el-image>
+                                        </template>
+                                    </div>
+                                </template>
+                                <p v-if="isCommentsEmpty" style="text-align: center; width: 100%; height: 50vh; display: flex; align-items: center; flex-direction: column; justify-content: center;">
+                                    <img  src="/org/image/empty.png" style="width: 244px;display: block;margin: 0 auto">
+                                    <span style="color: #A6ABB8;margin-top: 15px">{{$t('k1536')}}～</span>
+                                </p>
+                            </div>
+                         </template>
+                    </template>
+                    <template v-if="active == 4">
+                        <div class="result-gg-practice">
+                            <div class="ee-top" style="overflow: visible;">
+                                <div style="padding: 30px;flex: 1;padding-right: 160px">
+                                    <div style="display: flex;align-items: center"><span style="font-size: 20px;font-weight: 600;color: #fff">{{$t('k1535')}}</span><img class="shou-move" src="/org/image/rxmk-s.png" style="width: 22px;margin-left: 12px"></div>
+                                    <p style="font-size: 14px;font-weight: 400;color: #fff;margin-top: 20px">{{$t('k1537')}}</p>
+                                </div>
+                                <div style="padding-right: 0px"><img class="xumk-top" src="/org/image/rxmk-s-gg.png" style="height: 170px;margin-top: 20px;margin-right: 26px;"></div>
+                            </div>
+                    
+                            <div class="ee-bottom">
+                                <div style="padding:10px;display: flex;flex-wrap: wrap;">
+                                    <template v-for="item in ggList">
+                                        <div class="ee-item">
+                                            <div style="flex: 1">
+                                                <p class="ee-item-title">{{item.examTitle}}</p>
+                                                <p class="ee-item-desc" style="margin-top: 8px"><span :class="{0: 'x-color-3', 1: 'x-color-green', 2:'x-color-yellow'}[item.doing]">{{doing_list[item.doing] }}</span></p>
+                                            </div>
+                                            <template v-if="isLogin"> 
+                                               <el-button v-if="isStudent" @click="startTest(item.url)" type="primary" style="height: 32px;border-radius: 4px;padding: 0 15px">{{item.doing == 1 ? $t('k267') : $t('k1538')}}</el-button>
+                                                <el-button v-else @click="seeDetail(item.url)" type="primary" :disabled="item.doing != 1" style="height: 32px;border-radius: 4px;padding: 0px 15px">{{$t('k267')}}</el-button>
+                                            </template>
+                                        </div>
+                                    </template>
+                                    <empty1 v-if="ggList.length === 0">{{$t('k1539')}}</empty1>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                    
+                    <slot name="score"></slot>
+<!--                    <xx-capsule-radio v-model="fenxiLupingPingyuValue" :options="fenxiLupingPingyu" style="margin: 24px 0;"></xx-capsule-radio>-->
+                    <slot></slot>
+                </div>
+            </div>
+        </div>
+
+        <el-dialog  v-dialogdrag :visible.sync="dialogVisible_img" append-to-body>
+            <div style="text-align: center"> <img style="max-width: 100%" :src="dialogImageUrl" > </div>
+        </el-dialog>
+    </div>`
+};
+</script>

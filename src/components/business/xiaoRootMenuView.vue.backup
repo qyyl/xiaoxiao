@@ -1,0 +1,197 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: xiao-root-menu-view
+export default {
+    props: {
+        options: {
+            type: Object,
+            default: function () {
+                return {
+                    logo: '',
+                    menus: []
+                }
+            }
+        },
+        topbarBottom: {
+            type: Boolean,
+            default: true
+        }
+    },
+    data() {
+        return {
+            is_shujkban_show: false, //数据看板是否显示
+            lang: 'zh',
+            menuFiled: {},
+            logo: '',
+            menus: [],
+            isOpen: true,
+            currentSelect: [],
+            closeIndex: [],
+            userInfo: {},
+            active: null,
+            introSteps: [],
+            isUseNewStyle:false,
+            aiChatPageVisible: false,
+            showAITip: false,
+        }
+    },
+    mounted() {
+        this.lang = getLocaleLang();
+        this.userInfo = z_getAccount();
+
+        this.logo = this.options.logo;
+        this.menus = this.options.menus;
+        if (!this.logo) {
+            this.logo = z_cookie.get("logo");
+        }
+        if (this.logo == 'null') {
+            this.logo = null
+        }
+
+        this.isUseNewStyle = getLoginType(z_cookie, 3) || getLoginType(z_cookie, 4);
+
+        window.$on('RELOGIN', function () {
+            this.RELOGIN = true;
+        }.bind(this))
+
+        /*设置badgefn*/
+        this.initBadge()
+
+        // Listen for AI chat page visibility changes
+        if (window.$bus) {
+            window.$bus.$on('AI_CHAT_PAGE_VISIBILITY', (visible) => {
+                this.aiChatPageVisible = visible;
+            });
+            window.$bus.$on('AI_CHAT_COMPLETE', () => {
+                if(this.$root.currentLayoutIndex != 'd' || !this.aiChatPageVisible){
+                    this.showAITip = true;
+                    setTimeout(() => {
+                        this.closeAiTip()
+                    }, 5000);
+                }
+            });
+        }
+        if(z_null(this.options)){
+            localStorage.setItem('XX-OPTIONS',JSON.stringify(this.options))
+        }
+    },
+    methods: {
+        helpOver() {
+            localStorage.setItem('sys-rxuemokao', 1)
+        },
+        initBadge() {
+            (this.menus || []).forEach(item => {
+                if (item.badge) {
+                    this[item.setValueField + '_fn'] = (val) => {
+                        Vue.set(this.menuFiled, item.setValueField, val)
+                    }
+                }
+                if (Array.isArray(item.children)) {
+                    item.children.forEach(citem => {
+                        if (citem.badge) {
+                            this[citem.setValueField + '_fn'] = (val) => {
+                                Vue.set(this.menuFiled, citem.setValueField, val)
+                            }
+                        }
+                    })
+                }
+            })
+        },
+        setMenu(list) {
+            this.menus = list;
+            if (list && list.length > 0) {
+                this.active = list[0].index
+            }
+            this.initBadge()
+        },
+        uploadUserInfo(userInfo) {
+            this.userInfo = userInfo;
+        },
+        menuSelect(key) {
+            this.active = key
+            window.$emit('SYSTEM-TAB-CHANGE', {currentIndex: key, currentSelect: null})
+        },
+        menuClick(item) {
+            console.log(item)
+            this.active = item.index;
+            this.$emit('change', item.index);
+            window.$emit('SYSTEM-TAB-CHANGE', {currentIndex: item.index, currentSelect: null})
+        },
+        select(key) {
+            let item = null;
+            this.menus.forEach(citem => {
+                if (citem.index == key) {
+                    item = citem
+                }
+            })
+            if (item) {
+                this.menuClick(item)
+            }
+        },
+        openAiChatDrawer() {
+            if (this.$refs.aiChatDrawer && this.$refs.aiChatDrawer.open) {
+                this.$refs.aiChatDrawer.open();
+            }
+        },
+        toAiHome() {
+            this.menuSelect('d')
+            this.$root.RootMenuSelect("d");
+            window.$bus.$emit('TO_AI_HOME');
+            this.closeAiTip()
+        },
+        closeAiTip(){
+            this.showAITip = false;
+        },
+    },
+    template: `
+    <div class="root-mv xiao-root-mv">
+         <z-help ref="help" :data="introSteps" @over="helpOver" style="display: none"></z-help>
+        <div id="root-menu" class="root-mv-left">
+              <xx-private-left-menu
+                    class="xiao-margin-t-32"
+                  v-model="active"
+                  :menus="menus"
+                  width="80px"
+                   @select="menuClick"
+                />
+           <ul v-if="false" class="x-flex-1 root-mv-menus-scroll">
+                <li v-for="item in menus" class="root-mv-menu-item" :id="'root-menu' + item.index" :class="{active: item.index == active}" @click="menuClick(item)">
+                    <img :src="'/org/image/menu-icon/'+item.icon+'.png'" class="root-mv-icon-img">
+                    <img :src="'/org/image/menu-icon/'+item.iconActive+'.png'" class="root-mv-icon-img active">
+                    <p class="root-mv-text">{{item.name}}</p>
+                </li>
+           </ul>
+        </div>
+        <slot name="secondaryMenu"></slot>
+        <div class="root-mv-right" id="root-mv-right">
+             <xiao-title-bar :topbarBottom="topbarBottom">
+                <template #headerLeft>
+                    <slot name="headerLeft"></slot>
+                </template>
+                <template #header>
+                    <slot name="header"></slot>
+                </template>
+             </xiao-title-bar>
+             <div class="root-container" id="root-container">
+                <slot></slot>
+             </div>
+             <!-- AI Chat Drawer Button -->
+             <div v-if="isUseNewStyle && !aiChatPageVisible" class="ai-chat-float-btn" @click="openAiChatDrawer">
+                <img src="/org/myClass/img/header-xiaoxin.png" alt="AI">
+             </div>
+             <div class="ai-complete-tip flexDivBetween" v-if="showAITip">
+                <div class="ai-complete-tip-content flexDivStart gap-12">
+                    <img class="tip-xiaoxin" src="/org/myClass/img/header-xiaoxin.png" alt="AI">
+                    <span>{{$t('我已经帮你完成任务啦，点击返回查看结果～')}}</span>
+                </div>
+                <div class="ai-complete-tip-btns flexDivBetween gap-8">
+                    <xx-button text round size="mini" class="view-btn" @click="toAiHome">{{$t('k1270')}}</xx-button>
+                    <xx-button text round size="mini" class="view-ignore" @click="closeAiTip">{{$t('k28')}}</xx-button>
+                </div>
+             </div>
+             <!-- AI Chat Drawer -->
+             <component v-if="isUseNewStyle" :is="'ai-chat-drawer'" ref="aiChatDrawer"></component>
+        </div>
+    </div>`
+};
+</script>

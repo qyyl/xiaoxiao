@@ -1,0 +1,59 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: circle-progress
+export default     {
+        props:["total","progress","width","stroke-width"],
+        data() {
+            return {
+                color:"#EC100D",
+                percentage2:0,
+                circleWidth:90,
+                stroke:6,
+            }
+        },
+        mounted(){
+            this.circleWidth = parseInt(this.width?this.width:90)
+            this.stroke = parseInt(this.strokeWidth?this.strokeWidth:6)
+            this.calculate()
+            setTimeout(function (){
+                $(".progressTextMini .el-progress__text").css("font-size","10px");
+            },300);
+
+        },
+        watch:{
+            "progress":{//监听变化
+                handler:function(val,oldval){
+                    this.calculate()
+                }
+            },
+            "total":{//监听变化
+                handler:function(val,oldval){
+                    this.calculate()
+                }
+            }
+        },
+        methods:{
+            calculate(){
+                if(!this.total){
+                    this.percentage2 = 0
+                }else{
+                    this.percentage2 = parseInt(this.progress*100/this.total)
+                }
+                if (this.percentage2 < 40) {
+                    this.color = '#EC100D';
+                } else if (this.percentage2 < 80) {
+                    this.color = '#F09F01';
+                } else {
+                    this.color = '#29B282';
+                }
+            },
+            getPercentage(){
+                if(!this.percentage2)return 0;
+                if(this.percentage2 < 0) return 0;
+                if(this.percentage2 > 100)return 100;
+                return this.percentage2
+            }
+        },
+        template: `<el-progress :width="circleWidth" :stroke-width="stroke" type="circle" :percentage="getPercentage()" :color="color" ></el-progress>`
+    };
+</script>

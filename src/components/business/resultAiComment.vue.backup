@@ -1,0 +1,175 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: result-ai-comment
+export default {
+    props: {
+        content: {
+            type: String,
+            default: '',
+        },
+        hwkid: {
+            type: [String,Number],
+            default: '',
+        },
+        stuid: {
+            type: [String,Number,Object],
+            default: '',
+        },
+        udqid: {
+            type: [String,Number],
+            default: '',
+        },
+
+    },
+    data(){
+        return {
+            socket: null,
+            visibleKeyword: false,
+            isCreate: false,
+            aiCreatekey: '',
+            textarea: '',
+            isclass: getIsClassSystem(),
+            qzvipinfo: null,
+        }
+    },
+    mounted(){
+        this.socket = new WebSocketEvent()
+        if(this.isclass && localStorage.getItem('qzvipinfo')){
+            this.qzvipinfo = JSON.parse(localStorage.getItem('qzvipinfo'))
+        }
+    },
+    methods: {
+        initData(){
+            this.visibleKeyword = false
+            this.isCreate = false
+            this.aiCreatekey = ''
+        },
+        connect(iskey = false,isre = false){
+            var keyword = ''
+            if(isre){
+                keyword = this.aiCreatekey
+            }else{
+                keyword = this.content
+            }
+            var token = z_cookie.get('token')
+            // this.socket.start(`wss://wsocket.xiaosaas.com/socket/clz/fback?token=${token}`)
+            // this.socket.start(`wss://281144b3c1.vicp.fun/socket/ai/comment?token=${token}`)
+            this.socket.start(`wss://classapi.xiaosaas.com/socket/ai/comment?token=${token}`)
+            // this.socket.start(`ws://101.201.79.15:9199/socket/ai/comment?token=${token}`)
+            // this.socket.start(`wss://class.xiaosaas.com/socket/ai/comment?token=${token}`)
+
+            this.socket.addEventListener('message', (data)=>{
+                console.log('data', data);
+                if(data.event == 4){
+                    if(data.success){
+                        this.isCreate = true
+                        // this.oldtextarea = ''+this.textarea
+                        // this.textarea = data.data
+                        // this.inputchange(true)
+                        this.$emit('comment',data.data)
+                        if(data.ended){
+                            this.$emit('endloadding')
+                            this.socket.close()
+                            // this.socket = null
+                            // FbackWS1.stopSocket()
+                            // FbackWS1.heartCheck.stop()
+                            // FbackWS1 = null
+                        }
+                    }else{
+                        this.$message.error(data.messages)
+                    }
+
+                }
+            })
+            this.socket.addEventListener('open', (data)=>{
+                // if(iskey){
+                this.aiCreatekey = keyword
+                // }
+                this.sendMassage(keyword)
+            })
+        },
+        sendMassage(keyword){
+            // console.log('udqid',{
+            //     hwkId: this.hwkid,
+            //     studentId: this.stuid,
+            //     reComment: keyword || '',
+            //     udqId: this.udqid,
+            // });
+            // return
+            this.$emit('startloadding')
+            this.socket.send({
+                event: "3",
+                hwkId: this.hwkid,
+                studentId: this.stuid,
+                reComment: keyword || '',
+                udqId: this.udqid,
+            })
+        },
+        // 润色内容
+        polishContent(){
+            this.visibleKeyword = false
+            this.connect(false)
+        },
+        // 重新生成
+        reCreate(){
+            this.visibleKeyword = false
+            this.connect(true,true)
+        },
+        showdialog(){
+            this.visibleKeyword = true
+        },
+        // 校校class 兑换码
+        showexchange(){
+            this.$refs.exchangedialog.showToast();
+        },
+        createConfrim(){
+            if(this.qzvipinfo && this.qzvipinfo.status == 1){
+                this.connect()
+            }else{
+                this.$confirm($i18n('AI生成评语限时免费，确认生成吗')+'？',$i18n('提示'), {
+                    confirmButtonText: $i18n('k209'),
+                    cancelButtonText: $i18n('k210'),
+                }).then(()=>{
+                    this.connect()
+                })
+            }
+        },
+    },
+    computed: {
+
+    },
+    watch:{
+
+    },
+    template: `<div class="flexDivCenter">
+        <div v-if="qzvipinfo && qzvipinfo.status == 1" class="rv-label green flexDivCenter x-pointer" @click="isCreate?showdialog():connect()" style="position: relative;">
+            <img class="aipaper-xsmf-png" src="/org/image/xsmf.png" >
+            <img class="icon_explanation3 xiao-margin-r-8" width="18px" src="/org/image/icon_ai_1.png" >
+            <div>{{$t('AI一键生成')}}</div>
+        </div>
+        <div v-else class="rv-label green flexDivCenter x-pointer" @click="showexchange" style="position: relative;">
+            <img class="aipaper-xsmf-png" src="/org/image/xsmf.png" >
+            <img class="icon_explanation3 xiao-margin-r-8" width="18px" src="/org/image/icon_ai_1.png" >
+            <div>{{$t('AI一键生成')}}</div>
+        </div>
+        <el-dialog width="400px" :title="$t('AI生成评语')" :visible="visibleKeyword" @close="visibleKeyword = false" custom-class="recorder-dialog" append-to-body>
+            <div class="fontSize12 x-color-6" style="margin-top: -30px;">{{$t('本次AI评语将消耗个校币',{coin:3})}}</div>
+            <div class="xiao-margin-t-10">{{$t('k1634')}}</div>
+            <el-input type="textarea" :rows="2" :autosize="{ minRows: 2, maxRows: 10 }" style="word-break: normal;" class="xiao-margin-t-10" maxlength="3000" :placeholder="$t('k1670')" v-model="aiCreatekey"></el-input>
+            <div class="teacher-explanation-button-new x-flex-content-end x-flex-box x-flex-center" style="padding-right: 0;">
+                <el-button size="mini" type="primary" plain style="border-radius: 4px;" @click="polishContent">{{$t('内容润色')}}</el-button>
+                <el-button size="mini" type="primary" style="border-radius: 4px;" @click="reCreate">{{$t('重新生成')}}</el-button>
+                <el-tooltip class="item" effect="dark" placement="bottom" :open-delay="200">
+                    <div slot="content">
+                        <div>{{$t('内容润色：将已有的反馈内容进行润色')}}</div>
+                        <br>
+                        <div>{{$t('重新生成：将根据关键词重新生成反馈')}}</div>
+                    </div>
+                    <i class=" el-icon-question xiao-font-18 xiao-color-3 xiao-margin-l-5 item x-pointer"></i>
+                </el-tooltip>
+            </div>
+        </el-dialog>
+        <exchange-code-dialog ref="exchangedialog" style="height: 0;"></exchange-code-dialog>
+    </div>`
+};
+</script>

@@ -1,0 +1,68 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: circle-progress-text
+export default     {
+        props:["total","progress","text","type","width","stroke-width","color"],
+        data() {
+            return {
+                percentage1:0,
+                circleWidth:80,
+                stroke:6,
+            }
+        },
+        mounted(){
+            this.circleWidth = parseInt(this.width?this.width:90)
+            this.stroke = parseInt(this.strokeWidth?this.strokeWidth:6)
+            this.calculate()
+
+            setTimeout(function (){
+                $(".progressTextBig  .el-progress__text").css("font-size","16px");
+            },300);
+
+        },
+        watch:{
+            "progress":{//监听变化
+                handler:function(val,oldval){
+                    this.calculate()
+                }
+            },
+            "total":{//监听变化
+                handler:function(val,oldval){
+                    this.calculate()
+                }
+            }
+        },
+        methods:{
+            calculate(){
+                if(this.type==2){
+                    this.percentage1 = this.progress
+                }else if(this.type==1 && !this.total){
+                    this.percentage1 = 0
+                }else{
+                    this.percentage1 = parseInt(this.progress*100/this.total)
+                }
+                // if (this.percentage1 < 40) {
+                //     this.color = '#EC100D';
+                // } else if (this.percentage1 < 80) {
+                //     this.color = '#F09F01';
+                // } else {
+                //     this.color = '#29B282';
+                // }
+            },
+            getPercentage(){
+                if(!this.percentage1)return 0;
+                if(this.percentage1 < 0) return 0;
+                // if(this.percentage1 > 100)return 100;
+                return this.percentage1
+            }
+        },
+        template: `<div class="flexDivCenter">
+                    <el-progress :width="circleWidth" :stroke-width="stroke" type="circle" :percentage="getPercentage()" :color="color" ></el-progress>
+                    <div class="marginLeft10">
+                        <p v-if="type==1" class="fc-gray-deep bold">{{text}}</p>
+                        <p v-if="type==1" style="margin-top: 10px;font-size: 20px;white-space: nowrap" class="bold" ><span class="textColor_red">{{$t('k103')}}{{progress?progress:0}}</span><span style="margin: 0 5px;"> / </span><span v-if="parseFloat(total)">{{parseFloat(total)}}</span><span v-else class="fc-gray-deep fontSize14">{{$t('k1566')}}</span></p>
+                        <p v-else-if="type==2" style="font-size: 12px;white-space: nowrap" >{{text}}</p>
+                    </div>
+                </div>`
+    };
+</script>

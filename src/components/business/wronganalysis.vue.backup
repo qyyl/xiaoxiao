@@ -1,0 +1,14 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: wronganalysis
+export default {
+    props:['quesdata', 'is-edit', 'params'],
+    template: `<div  v-if="baseInfo.fromWrongDis && uiType==3" class="flexDivCenter" style="width:100%;height: 70px;background:#EFEEF1;position: fixed;bottom: 0;left: 0;">
+        <el-select v-model="selectWordCount" class="marginRight10" style="width: 120px;" size="mini" :placeholder="$t('k1437')">
+            <el-option v-for="item in wordCount" :key="item" :label="item+$t('k1775')" :value="item"></el-option>
+        </el-select>
+        <el-button type="primary" size="mini" @click="assinWrongTest">{{isTeacherLogin ?  $t('k1776') : $t('k1438') }}</el-button>
+    </div>`
+
+};
+</script>

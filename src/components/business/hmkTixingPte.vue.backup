@@ -1,0 +1,49 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: hmk-tixing-pte
+export default {
+    props: ['data'],
+    data() {
+        return {
+            tabName:"0",
+        }
+    },
+    mounted() {
+
+    },
+    methods: {
+
+    },
+    template: `<div class="hmk-tixing-new grid-item marginTop20" style="position: relative;" v-if="data">
+                <p class="fc-black fontSize16 fw600">{{$t('k1574')}}</p>
+                <div class="flexDiv" style="position: absolute;top:30px;right: 20px;">
+                    <div class="smallGreenPoint"></div>
+                    <p class="marginRight20 fc-gray-deep fontSize12">GOOD</p>
+                    <div class="smallYellowPoint"></div>
+                    <p class="marginRight20 fc-gray-deep fontSize12">FAIR</p>
+                    <div class="smallRedPoint"></div>
+                    <p class="fc-gray-deep fontSize12">WEAK</p>
+                </div>
+                    <el-tabs v-model="tabName" class="tixingTab marginTop20">
+                        <el-tab-pane :label="cate.label" :name="index+''" v-for="(cate,index) in data" :key="index">
+                            <div style="padding: 0 20px 20px;">
+                                <div class="x-flex-box x-flex-wrap">
+                                    <p class="marginTop20" v-if="cate.abilities.length==0">{{$t('k1575')}}</p>
+                                    <div class="hmk-tixing-content" style="margin-top: 20px;" :style="{ paddingBottom: ['口语','写作','Speaking','Writing'].indexOf(cate.label)>-1?'0px':'22px'}" v-for="item in cate.abilities" :key="item.label">
+                                        <div v-if="item.level==3" class="lin-w bigGreenPoint"></div>
+                                        <div v-else-if="item.level==2" class="lin-w bigYellowPoint"></div>
+                                        <div v-else-if="item.level==0 || item.level==1" class="lin-w bigRedPoint"></div>
+                                        <p style="margin-right: 50px;">{{item.label}}</p>
+                                          <div v-if="['口语','写作','Speaking','Writing'].indexOf(cate.label)==-1" class="hmk-tixing-tongji x-flex-box x-flex-center"> 
+                                            <span class="x-flex-box x-flex-center"><img src="/org/image/check-success.png" style="width: 17px;margin-right: 5px"><span class="x-color-5 xiao-font-12">{{item.correctNum || 0}}</span></span>
+                                            <span class="x-flex-box x-flex-center xiao-margin-l-5"><img src="/org/image/check-red.png" style="width: 17px;margin-right: 5px"><span class="x-color-5 xiao-font-12">{{item.wrongNum || 0}}</span></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </el-tab-pane>
+                    </el-tabs>
+            </div>`
+};
+</script>

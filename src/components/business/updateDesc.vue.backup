@@ -1,0 +1,42 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: update-desc
+export default {
+    data(){
+        return {
+            showUpdatedInstructions:false,//显示更新说明
+            updatDate:"",//更新说明日期
+            content:[]
+        }
+    },
+    mounted(){
+        let role = locStorage.get("roleUsing")
+        let lastOperationDate = locStorage.get("lastOperationDate")//上次登录时间
+        let versionUpdate = locStorage.get("versionUpdate")?JSON.parse(locStorage.get("versionUpdate")):""
+
+        if(versionUpdate && lastOperationDate && role==versionUpdate.role && !locStorage.get("showUpdateInst"+role+versionUpdate.cdate )){
+            this.updatDate = dateFormat(versionUpdate.cdate)
+            this.content = JSON.parse(versionUpdate.content)
+            locStorage.set("showUpdateInst"+role+versionUpdate.cdate,"1")
+            /* setTimeout(function () {
+                 this.showUpdatedInstructions = true
+             }.bind(this),2000)*/
+        }
+
+
+    },
+    template: `<el-dialog :title="updatDate + $t('k1772')" v-dialogdrag :visible.sync="showUpdatedInstructions" width="600px" :close-on-click-modal = "false">
+        <div class="bottorLine0 marginTop20"></div>
+        <div style="max-height: 600px;overflow: auto;">
+            <div v-for="(item,index) in content" >
+                <div class="fontSize20 flexDiv" style="color:#303030;margin-top: 40px;"><span class="marginRight10" style="display:inline-block;vertical-align:middle;font-size:14px;width:18px;height:18px;line-height:18px;text-align:center;color:white;background:#3381FC;border-radius: 50%; ">{{index+1}}</span>{{item.title}}</div>
+                <p style="margin: 15px 0;line-height: 1.5;">{{item.detail}}</p>
+                <img :src="pic" style="width: 100%;" v-for="pic in item.imgs"/>
+            </div>
+        </div>
+        <div slot="footer" class="dialog-footer">
+            <el-button @click="showUpdatedInstructions = false" size="mini">{{$t('k1287')}}</el-button>
+        </div>
+    </el-dialog>`
+};
+</script>

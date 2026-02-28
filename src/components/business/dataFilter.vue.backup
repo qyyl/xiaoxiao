@@ -1,0 +1,401 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: data-filter
+export default     {
+        props: {
+            options: {
+                type: Object,
+                default: () => { return {} },
+            },
+            alloronekey: {
+                type: String,
+                default: '',
+            },
+            savealloronekey: {
+                type: String,
+                default: '',
+            },
+            savefilterkey: {
+                type: String,
+                default: '',
+            },
+
+        },
+        data() {
+            return {
+                allorone: [
+                    {
+                        label: $i18n('k3960'),
+                        value: 1,
+                    },
+                    {
+                        label: $i18n('任一'),
+                        value: 2,
+                    }
+                ],
+                alloroneVal: 1,
+                filterlist: [],
+                popover_active: false,
+                role: locStorage.get("roleUsing"),
+                comparisonlist: [
+                    {
+                        value: 'in',
+                        label: '包含',
+                    },
+                    {
+                        value: 'Exclude',
+                        label: '不包含',
+                    },
+                    {
+                        value: 'eq',
+                        label: '等于',
+                    },
+                    {
+                        value: 'ne',
+                        label: '不等于',
+                    },
+                    {
+                        value: 'is_null',
+                        label: '为空',
+                    },
+                    {
+                        value: 'is_not_null',
+                        label: '不为空',
+                    },
+                    // {
+                    //     value: 'lt',
+                    //     label: '早于',
+                    // },
+                    // {
+                    //     value: 'gt',
+                    //     label: '晚于',
+                    // },
+                ],
+                cascaderProps: {
+                    // lazy: true,
+                    multiple: true,
+                    // lazyLoad(node, resolve) {
+                    //     const { level } = node;
+                    //     setTimeout(() => {
+                    //         const nodes = Array.from({ length: level + 1 })
+                    //             .map(item => ({
+                    //                 value: ++id,
+                    //                 label: `选项${id}`,
+                    //                 leaf: level >= 2
+                    //             }));
+                    //         // 通过调用resolve将子节点数据返回，通知组件数据加载完成
+                    //         resolve(nodes);
+                    //     }, 1000);
+                    // }
+                },
+                cascaderOptions: [
+
+                ],
+                filterNameList: [
+                    {
+                        id: 1,
+                        label: '校区',
+                    },
+                    {
+                        id: 2,
+                        label: '科目',
+                    },
+                    {
+                        id: 3,
+                        label: '班级',
+                    },
+                    {
+                        id: 4,
+                        label: '学生',
+                    },
+                    {
+                        id: 5,
+                        label: '老师',
+                    },
+                    {
+                        id: 6,
+                        label: '助教',
+                    },
+                ],
+                clz_pageid: 1,
+                clz_pagesize: 10,
+            }
+        },
+        mounted() {
+            // this.filterNameList = filterNameList
+            // this.cascaderOptions = []
+            // for(var i = 0; i <= 2000 ; i++){
+            //     this.cascaderOptions.push({
+            //         value: i,
+            //         label: i,
+            //         children: [
+            //             {
+            //                 value: i + 2000,
+            //                 label: i + 2000,
+            //             },
+            //         ],
+            //     })
+            // }
+            this.getAllClzList()
+        },
+        watch: {
+            alloroneVal(value) {
+                if(this.savealloronekey){
+                    localStorage.setItem(this.savealloronekey, value)
+                }
+            }
+        },
+        methods: {
+            addFilter() {
+                var defaultObj = {}
+                // if (this.filterNameList[0] && this.filterNameList[0].childrens && this.filterNameList[0].childrens[0]) {
+                //     defaultObj = this.filterNameList[0].childrens[0]
+                // }
+                this.filterlist.push({
+                    id: defaultObj.id,
+                    name: defaultObj.value,
+                    comparison: this.comparisonlist[0].value,
+                    labs: defaultObj.labs || [],
+                    value: '',
+                    type: defaultObj.type,
+                    cascaderProps: this.cascaderProps,
+                })
+                // console.log('this.filterlist', this.filterlist);
+                // this.change()
+            },
+            getAllClzList(){
+                var cascaderOptions = []
+                z_get('/rest/opp/clz/list/page/by/role',{dlall: 1},(res)=>{
+                    this.clzList = res.data || []
+                    if(res.data && res.data.length){
+                        res.data.map(item=>{
+                            cascaderOptions.push({
+                                value: item.id,
+                                label: item.name,
+                            })
+                        })
+                    }
+                    this.cascaderOptions = cascaderOptions
+                })
+            },
+            async cascaderBeforeFilter(searchStr){
+                if (!searchStr) return true
+                const paths = await this.searchCascade(searchStr)
+                this.cascaderOptions = paths // 直接替换整棵树
+                return false // 阻止组件本地过滤，用我们给的树
+
+            },
+            searchCascade(searchStr) {
+                return new Promise((resolve, inject)=>{
+                    var params = {
+                        search: searchStr
+                    }
+                    z_get('', params, (res) => {
+                        if(res.success){
+                            resolve(res)
+                        }else{
+                            inject()
+                        }
+                    })
+                })
+            },
+            readFilter() {
+                var filterlist = localStorage.getItem(this.savefilterkey)
+                var alloroneVal = localStorage.getItem(this.savealloronekey)
+                if (filterlist) {
+                    this.filterlist = JSON.parse(filterlist)
+                    this.alloroneVal = alloroneVal == 2 ? 2 : 1
+                    this.change()
+                }
+            },
+            // 选择条件
+            handleFilterName(val, index) {
+                if(val == 4){
+                    this.filterlist[index].type = 2
+                }else{
+                    this.filterlist[index].type = 1
+                }
+                // this.filterNameList.map(item => {
+                //     item.childrens.map(item1 => {
+                //         if (item1.id == val) {
+                //             // console.log('item', item);
+                //             this.filterlist[index].type = item1.type
+                //             this.filterlist[index].module = item1.module
+                //             if (item1.type == 1) {
+                //                 this.filterlist[index].name = item1.value
+                //                 this.filterlist[index].labs = item1.labs
+                //                 this.filterlist[index].value = item1.labs && item1.labs.length ? [] : ''
+                //                 this.filterlist[index].comparison = this.XcomparisonList[0].value
+                //             } else {
+                //                 this.filterlist[index].name = item1.value
+                //                 this.filterlist[index].labs = null
+                //                 this.filterlist[index].value = ''
+                //                 this.filterlist[index].comparison = this.YcomparisonList[0].value
+                //             }
+                //         }
+                //     })
+                // })
+                // this.change()
+            },
+            deleteFilter(index) {
+                this.filterlist = this.filterlist.filter((element, i) => i !== index)
+                // this.change()
+            },
+            filtervalueinput(val, index) {
+                if (this.filterlist[index] && this.filterlist[index].type == 2) {
+                    if (val.startsWith('-')) {
+                        val = val.replace(/[^-\d]/g, '')
+                    } else {
+                        val = val.replace(/\D/g, '');
+                    }
+                    val = val.replace(/(?!^)-/g, '');
+                    this.filterlist[index].value = val
+                } else {
+                    this.filterlist[index].value = val
+                }
+            },
+            change() {
+                if (this.$refs.filterpopover) {
+                    this.$refs.filterpopover.doClose()
+                }
+                var xfilter = []
+                var yfilter = []
+                this.filterlist.map(item => {
+                    if (item.type == 1) {
+                        xfilter.push({
+                            name: item.id,
+                            name: item.name,
+                            comparison: item.comparison,
+                            value: item.value,
+                            module: item.module,
+                        })
+                    } else {
+                        yfilter.push({
+                            name: item.id,
+                            name: item.name,
+                            comparison: item.comparison,
+                            value: item.value,
+                            module: item.module,
+                        })
+                    }
+                })
+                var params = {
+                    filteruse: this.alloroneVal,
+                    xfilter: JSON.stringify(xfilter),
+                    yfilter: JSON.stringify(yfilter),
+                }
+                // console.log('params----', this.filterlist);
+                // return
+                if (this.filterlist && this.filterlist.length) {
+                    localStorage.setItem(this.savefilterkey, JSON.stringify(this.filterlist))
+                    localStorage.setItem(this.savealloronekey, this.alloroneVal)
+                } else {
+                    localStorage.removeItem(this.savefilterkey)
+                    localStorage.removeItem(this.savealloronekey, this.alloroneVal)
+                }
+
+                this.$emit('change', params)
+            },
+            parser(val) {
+                return val.replace(/\D/g, '')
+            },
+            getClzStu(){
+                var params = {
+                    pageid: this.clz_pageid,
+                    pagesize: this.clz_pagesize,
+                }
+                z_get('/rest/opp/clz/stu/group', params, (res) => {
+                    // this.cascaderOptions = res
+                    if(res.data){
+                        var data = res.data.map(item=>{
+                            item.id = item.clzid
+                            item.name = item.clzName
+                            return item
+                        })
+                        this.cascaderOptions = this.cascaderOptions.concat(data)
+                    }
+                })
+            },
+        },
+        template: `
+    <!-- :class="{havecondition: !isblack && filterlist.length,nodatalist:nodatalist,}" -->
+    <div class="data-filter" :class="{havecondition: popover_active,nodatalist: !popover_active,}">
+        <el-popover ref="filterpopover" placement="bottom-start" popper-class="filter-popover" trigger="click" @show="popover_active = true" @hide="popover_active = false">
+            <div>
+                <div class="flexDivBetween" style="width: 642px;">
+                    <div class="bold x-color-1 fontSize16">{{$t('设置筛选条件')}}</div>
+                    <div>
+                        <span>{{$t('符合以下')}}</span>
+                        <el-select v-model="alloroneVal" size="mini" style="width: 70px;">
+                            <el-option v-for="item in allorone" :key="item.value" :label="item.label" :value="item.value"></el-option>
+                        </el-select>
+                        <span>{{$t('条件')}}</span>
+                    </div>
+                </div>
+                <div>
+                    <el-row :gutter="12" class="xiao-margin-t-12" v-for="(filter,index) in filterlist">
+                        <el-col :span="7">
+                            <el-select v-model="filter.id" filterable @change="val=>handleFilterName(val,index)" size="mini" style="width: 100%;">
+                                <el-option v-for="item in filterNameList" :key="item.id" :label="item.label" :value="item.id">
+                                    <span>{{item.label}}</span>
+                                </el-option>
+                                <!--
+                                <el-option-group v-for="module in filterNameList" :label="module.des">
+                                    <el-option v-for="item in module.childrens" :label="item.label" :value="item.id">
+                                    </el-option>
+                                </el-option-group>-->
+                            </el-select>
+                        </el-col>
+                        <el-col :span="7">
+                            <el-select filterable v-model="filter.comparison" size="mini" style="width: 100%;">
+                                <el-option v-for="item in comparisonlist" :key="item.value" :label="item.label" :value="item.value"></el-option>
+                            </el-select>
+                            <!--
+                            <el-select v-if="filter.type == 1" filterable v-model="filter.comparison" size="mini" style="width: 100%;">
+                                <el-option v-for="item in XcomparisonList" :key="item.value" :label="item.label" :value="item.value"></el-option>
+                            </el-select>
+                            <el-select v-else v-model="filter.comparison" filterable size="mini" style="width: 100%;">
+                                <el-option v-for="item in YcomparisonList" :key="item.value" :label="item.label" :value="item.value"></el-option>
+                            </el-select>
+                            -->
+                        </el-col>
+                        <el-col :span="9">
+                            <el-select v-if="filter.type == 1 && filter.labs && filter.labs.length" :reserve-keyword="true" v-model="filter.value" filterable multiple size="mini" style="width: 100%;">
+                                <el-option v-for="item in filter.labs" :key="item.name" :label="item.des" :value="item.name"></el-option>
+                            </el-select>
+                            <el-cascader
+                                popper-class="filter-cascader-popper"
+                                :ref="'filter_cascader_'+index"
+                                v-else-if="filter.type == 2"
+                                size="mini"
+                                collapse-tags
+                                :placeholder="$t('k247')"
+                                :options="cascaderOptions"
+                                :props="filter.cascaderProps"
+                                :before-filter="cascaderBeforeFilter"
+                                :filter-method="() => true"
+                                filterable style="width: 100%;">
+                            </el-cascader>
+                            <el-input v-else v-model="filter.value" :placeholder="$t('k1476')" @input="(val)=>{filtervalueinput(val,index)}" size="mini" maxlength="100"></el-input>
+                        </el-col>
+                        <el-col :span="1">
+                            <div class="flexDivCenter" @click="deleteFilter(index)" style="height:32px;" ><img class="x-pointer" style="width:10px;height:10px;" src="/org/image/icon_cha.png" /></div>
+                        </el-col>
+                    </el-row>
+                </div>
+                <div class="flexDivStart">
+                    <div class="x-color-1 xiao-margin-t-16 x-pointer" @click="addFilter">+ {{$t('添加条件')}}</div>
+                </div>
+                <div class="flexDivEnd">
+                    <div class="new-btn blue-btn-new" @click="change">{{$t('k209')}}</div>
+                </div>
+            </div>
+            <div slot="reference" class="icon_filter_data_box x-pointer flexDivCenter x-line-1">
+                <img v-show="!popover_active" class="icon_filter_data" src="/org/image/icon_filter_data.png" />
+                <img v-show="popover_active" class="icon_filter_data icon_filter_data_a" src="/org/image/icon_filter_data_a.png" />
+                {{$t('条件筛选')}} {{filterlist.length?'- '+filterlist.length:''}}
+            </div>
+        </el-popover>
+    </div>`
+    };
+</script>

@@ -1,0 +1,257 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: pte-recorder
+export default     {
+        props:{
+            countdown: {
+                type: Number,
+                default: 3
+            },
+            recordtime: {
+                type: Number | String,
+                default: 10
+            },
+            showbtn: {
+                type: Boolean,
+                default: false
+            },
+            autostart: {
+                type: String | Boolean,
+                default: ""
+            }
+        },
+        watch:{
+            "countdown":{//监听变化
+                handler:function(val,oldval){
+                    this.countDownSecond = parseInt(this.countdown)+1;
+                }
+            },
+            "recordtime":{//监听变化
+                handler:function(val,oldval){
+                    this.recordtimeSecond = parseInt(this.recordtime)+1;
+                }
+            },
+            "autostart":{//监听变化
+                handler:function(val,oldval){
+                    this.autostartCountdown = val?false:true;
+                    if(this.autostartCountdown){
+                        this.currentState = 1;
+                        this.countDown();
+                    }
+                }
+            }
+        },
+        data() {
+            return {
+                showDialog1:false,
+                currentState:1,//0为点击开始录音，1为正在倒计时，2为正在播放，3为播放结束，4为正在录音，5为录音结束
+                countDownSecond:5,//倒计时秒数
+                recordtimeSecond:60,
+                recordUrl:"",
+                playing: false,//是否正在播放
+                autostartCountdown:false,//是否自动开始倒计时
+
+                currentTime: 0,// 音频当前播放时长
+                maxTime: 0,// 音频最大播放时长
+            }
+        },
+        mounted(){
+            recorderThat = this;
+            this.countDownSecond = parseInt(this.countdown)+1;
+            this.recordtimeSecond = parseInt(this.recordtime);
+            this.autostartCountdown =this.autostart?false:true;
+            if(this.showbtn){
+                this.currentState = 0;
+            }else if(!this.autostartCountdown){
+                this.currentState = -1;
+            }else{
+                this.countDown();
+            }
+            if(!isRecorderOpen || !$Recorder){
+                this.initRecorder();
+            }
+
+        },
+        beforeDestroy(){
+            if(this.currentState==4){
+                recorderThat.stopRecord();
+            }else if(this.playing){
+                this.$refs.recordAudio.pause()
+            }
+            clearTimeout($recorderTimerId)
+            this.currentState = 1;
+        },
+        methods:{
+            startCountDown(countdownTime){//开始播放音频同时开启倒计时
+                this.countDownSecond = countdownTime+2;
+                setTimeout(function () {
+                    this.currentState = 1;
+                    this.countDown();
+                }.bind(this),10)
+            },
+            // 播放音频
+            play () {
+                if(!this.recordUrl || this.currentState==4){//如果没有录音url则返回
+                    return;
+                }
+                this.$refs.recordAudio.currentTime = 0;
+                this.playing = true;
+                this.$refs.recordAudio.play()
+            },
+            // 暂停音频
+            pause () {
+                this.playing = false;
+                if(this.$refs.recordAudio){
+                    this.$refs.recordAudio.pause()
+                }
+
+            },
+            // 当音频播放
+            onPlay (res) {
+                this.currentState=2;
+                this.playing = true;
+
+                let target = res.target
+                let audios = document.getElementsByTagName('audio');
+                [...audios].forEach((item) => {
+                    if(item !== target){
+                        item.pause()
+                    }
+                })
+            },
+            // 当音频暂停
+            onPause () {
+                this.playing = false;
+            },
+            //当加载完毕
+            onLoadedmetadata(res){
+                this.playing = false;
+                this.maxTime = parseInt(res.target.duration);
+            },
+            // 当timeupdate事件大概每秒一次，用来更新音频流的当前播放时间
+            onTimeupdate(res) {
+                this.currentTime = res.target.currentTime;
+                let audioPlayerProgress = parseInt(this.currentTime / this.maxTime * 100)
+
+                let progress = document.getElementsByClassName("pte-record-progressBar")[0];
+                if(progress){
+                    progress.style.width= audioPlayerProgress+'%';
+                }
+            },
+            onEnded: function () {
+                this.currentState=3;
+            },
+            countDown(){
+                if (this.countDownSecond == 1) {
+                    this.startRecord();
+                    return false;
+                } else {
+                    this.countDownSecond--;
+                }
+                $recorderTimerId = setTimeout(function() {
+                    this.countDown();
+                }.bind(this),1000);
+            },
+            //打开录音器
+            initRecorder(){
+                $Recorder=Recorder({
+                    type:"wav",sampleRate:16000,bitRate:16
+                    ,onProcess:function(buffers,powerLevel,bufferDuration,bufferSampleRate,newBufferIdx,asyncEnd){
+                        //录音实时回调，大约1秒调用12次本回调
+                        if( parseInt(bufferDuration/1000) >= recorderThat.recordtimeSecond){//如果以及达到最大录音上限60秒,则停止录音
+                            // vue.$message("已达录音时长上限");
+                            recorderThat.stopRecord();
+                        }
+                        let progress = document.getElementsByClassName("pte-record-progressBar")[0];
+                        if(progress){
+                            progress.style.width= bufferDuration/10/recorderThat.recordtimeSecond+'%';
+                        }
+                    }
+                });
+
+                $Recorder.open(function(){//打开麦克风授权获得相关资源
+                    isRecorderOpen = true;
+                    vue.$message($i18n('k1439'));
+
+                },function(msg,isUserNotAllow){//用户拒绝未授权或不支持
+                    recorderThat.showDialog1 = true;
+                    // vue.$alert('录音权限未打开,请点击地址栏摄像头图标重新授权', '提示', {confirmButtonText: '确定'});
+                    isRecorderOpen = !isUserNotAllow;
+                });
+            },
+            isRecording(){
+                return this.currentState == 4;
+            },
+            //停止录音或者停止倒计时
+            stopRecordOrCountdown(){
+                if(this.currentState==4){
+                    recorderThat.stopRecord();
+                }else if(this.playing){
+                    this.$refs.recordAudio.pause()
+                }
+                clearTimeout($recorderTimerId)
+            },
+            //开始录音
+            startRecord(){
+                if(this.currentState==4){//如果正在录音
+                    return;
+                }
+                this.pause();
+                if(!isRecorderOpen || !$Recorder){
+                    this.initRecorder();
+                }else{
+                    this.currentState = 4;
+                    $Recorder.start();
+                    vue.isRecording = true;
+                }
+            },
+            //停止录音
+            stopRecord(){
+                if(this.currentState!=2 && this.currentState!=4){
+                    return;
+                }
+                if(this.currentState==2){
+                    this.pause();
+                    return;
+                }
+                this.currentState = 5;
+                $Recorder.stop(function(blob,duration){
+                    recorderThat.$emit('recordfinish',blob)
+                    //已经拿到blob文件对象想干嘛就干嘛：立即播放、上传
+                    recorderThat.recordUrl = (window.URL||webkitURL).createObjectURL(blob);
+                },function(msg){
+                    $Recorder.close();//可以通过stop方法的第3个参数来自动调用close
+                    $Recorder=null;
+                });
+            },
+        },
+        template: `<div class="pte-record-layout" :class="showbtn?'pte-audioplayer-layout-white':''">
+        <p style="text-align: center;font-size:16px;font-weight: bold;">Recorded Answer</p>
+        <p style="margin-top: 15px;">Current Status：</p>
+        <p v-if="currentState==0" style="margin-top: 15px;">Click Record to Begin</p>
+        <p v-else-if="currentState==1" style="margin-top: 15px;">Beginning in {{countDownSecond}} seconds</p>
+        <p v-else-if="currentState==2" style="margin-top: 15px;">Playing</p>
+        <p v-else-if="currentState==3 || currentState==5" style="margin-top: 15px;">Completed</p>
+        <p v-else-if="currentState==4" style="margin-top: 15px;">Recording</p>
+        <p v-else-if="currentState==-1" style="margin-top: 15px;height: 14px;"> </p>
+
+        <div class="pte-record-progressBg">
+            <div class="pte-record-progressBar"></div>
+        </div>
+        <div class="flexDivBetween marginTop15" v-if="showbtn">
+            <p class="pte-audioplayer-btnD" :class="currentState==4?'pte-audioplayer-btnN':'pte-audioplayer-btnA'" @click="startRecord">Record</p>
+            <p class="pte-audioplayer-btnD" :class="recordUrl && currentState!=4?'pte-audioplayer-btnA':'pte-audioplayer-btnN'" @click="play">Playback</p>
+            <p class="pte-audioplayer-btnD" :class="currentState==4 || currentState==2?'pte-audioplayer-btnA':'pte-audioplayer-btnN'" @click="stopRecord">Stop</p>
+        </div>
+        <audio id="audio11" preload :src="recordUrl" ref="recordAudio" @pause="onPause" @play="onPlay" @loadedmetadata="onLoadedmetadata" @timeupdate="onTimeupdate" @ended="onEnded"></audio>
+        
+        <el-dialog :title="$t('k189')" v-dialogdrag :visible.sync="showDialog1" width="800px" :close-on-click-modal = "false">
+            <img class="record-prot" style="width: 100%;"/>
+            <div slot="footer" class="dialog-footer">
+                <el-button @click="showDialog1 = false" size="mini">{{$t('k1287')}}</el-button>
+            </div>
+        </el-dialog>
+    </div>`
+
+    };
+</script>

@@ -1,0 +1,148 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: chart-bar-comparison
+export default     {
+        props:["xAxis","data","colors","unit","text"],
+        data() {
+            return {
+                propUnit:""
+            }
+        },
+        mounted(){
+            if(this.unit=="百分比"){
+                this.propUnit = "%"
+            }else{
+                this.propUnit = this.unit
+            }
+            if(this.xAxis && this.xAxis.length>0){
+                this.showChartBarComparison()
+            }
+        },
+        beforeDestroy(){
+
+        },
+        methods:{
+            showChartBarComparison(){
+                let myChart = echarts.init(this.$refs.chart);
+                let that = this
+                let colors = this.colors
+                let legend = []
+                if(this.data.length>1 && this.data[this.data.length-1].name=="平均值"){
+                    colors.push("#47EADF")
+                    legend = [$i18n('k1599')]
+                }
+                var option = {
+                    color: colors,
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: {
+                            type: that.data && that.data[0] && that.data[0].type=="line"?'line':'shadow'
+                        },
+                        formatter: function(params) {
+                            var result = ''
+                            params.forEach(function (item,index) {
+                                if(index==0){
+                                    result += item.axisValue+" "+(that.text?that.text:"")
+                                }
+                                result +="</br>"
+                                result +=item.marker
+                                result +=item.seriesName.indexOf("series")==-1?item.seriesName+"：":""
+                                result +=item.value
+                                result +=that.propUnit?that.propUnit:""
+                            })
+                            return result
+                        }
+                    },
+                    legend: {
+                        right:30,
+                        data: legend
+                    },
+                    grid:{//四周边距
+                        top: '30',
+                        left: '0',
+                        right: '30',
+                        bottom: '10',
+                        containLabel: true
+                    },
+                    xAxis: [
+                        {
+                            show:true,
+                            type: 'category',
+                            data: this.xAxis,
+                            axisTick: {//X轴线刻度线
+                                "show": false,
+                                alignWithLabel: true
+                            },
+                            axisLine: { //X轴线
+                                "show": true,
+                                lineStyle: { // 属性lineStyle控制线条样式
+                                    color: '#',
+                                    width: 1,
+                                    type: 'solid'
+                                }
+                            },
+                        }
+                    ],
+                    yAxis: [
+                        {
+                            show:true,
+                            type: 'value',
+                            axisTick: { //y轴刻度线
+                                "show": false
+                            },
+                            axisLine: { //X轴线
+                                show: true,
+                                onZero: true,
+                                lineStyle: { // 属性lineStyle控制线条样式
+                                    color: '#',
+                                    width: 1,
+                                    type: 'solid'
+                                }
+                            },
+                            splitLine: { // 分隔线
+                                show: true, // 默认显示，属性show控制显示与否
+                                // onGap: null,
+                                lineStyle: { // 属性lineStyle（详见lineStyle）控制线条样式
+                                    color: ['#ccc'],
+                                    width: 1,
+                                    type: 'dashed'
+                                }
+                            },
+                        }
+                    ],
+                    series: this.data
+                };
+                myChart.clear()
+                myChart.setOption(option);
+                setTimeout(function (){
+                    window.addEventListener('resize',function () {//执行
+                        myChart.resize();
+                    })
+                },500);
+
+                if(!this.data || this.data.length==0){
+                    this.$refs.chart.innerHTML="<div class='flexColumnDivCenter' style='height: 100%;'>"+ $i18n('k1442')+"</div>";
+                    this.$refs.chart.removeAttribute("_echarts_instance_")
+                }
+            }
+        },
+        watch:{
+            "data":{//监听变化
+                handler:function(val,oldval){
+                    this.showChartBarComparison()
+                }
+            },
+            unit:{
+                handler:function(val,oldval){
+                    if(val=="百分比"){
+                        this.propUnit = "%"
+                    }else{
+                        this.propUnit = val
+                    }
+                }
+            }
+
+        },
+        template: `<div  ref="chart" style="width: 100%;height:100%;"></div>`
+    };
+</script>

@@ -1,0 +1,16 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: hmk-wrong3times
+export default {
+    props: ['data'],
+    template: `<div v-if="data.length>0" class="grid-item marginTop20">
+                    <p class="fc-black fontSize16 bold">{{$t('k1556')}}</p>
+                    <div class="marginTop10" style="display: grid;grid-template-columns:repeat(3, 1fr);overflow: auto;max-height: 400px;">
+                        <div class="flexDivBetween" v-for="(word,index) in data" style="padding: 5px 40px;" :style="{ background: parseInt(index/3)%2==0?'#F6F7F9':'' }">
+                            <p class="fc-black fontSize18">{{word.words}}</p>
+                            <p class="fc-gray-light">{{$t('k1557')}}<span class="textRed">{{word.wrongNumber}}</span>{{$t('k685')}}</p>
+                        </div>
+                    </div>
+                </div>`
+};
+</script>

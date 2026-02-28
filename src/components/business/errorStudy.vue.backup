@@ -1,0 +1,78 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: error-study
+export default {
+    props:['params', 'ids', 'is-student'],
+    data(){
+        return {
+            ids_list: [],
+            number: 30, //练习数量
+            numbers: [10, 20, 30, 40, 50],
+            isLoading: false,
+            showSelect: true
+        }
+    },
+    mounted(){
+        this.ids_list = this.ids;
+        window.onWrong = (bool) => {
+            this.showSelect = bool
+        }
+    },
+    methods:{
+        getRandomArray(arr, count) {
+            var shuffled = arr.slice(0), i = arr.length, temp, index;
+            count = i >= count ? count : i;
+            var min = i - count;
+            while (i-- > min) {
+                index = Math.floor((i + 1) * Math.random());
+                temp = shuffled[index];
+                shuffled[index] = shuffled[i];
+                shuffled[i] = temp;
+            }
+            return shuffled.slice(min);
+        },
+        submit(){
+            this.isLoading = true;
+            this.ids_arr = (typeof this.ids === 'string') ? window[this.ids] : (this.ids_list || []);
+            if(this.showSelect){
+                this.ids_arr = this.getRandomArray(this.ids_arr, this.number);
+            }
+            var params = this.params || {};
+            Object.assign(params, {
+                wcount: this.number,
+                qids: this.ids_arr.join(',')
+            });
+            var url = '/rest/opp/hwk/dwrongs/train';
+            $.post(window.z_get_params(z_getServerUrl(url)), params,function (res) {
+                if(res && res.success){
+                    res.url ? window.open(res.url) : (!this.isStudent && this.$message.success(res.messages || $i18n('k1436')))
+                }else{
+                    this.$message.error(res.messages || $i18n('k1384'))
+                }
+                this.isLoading = false;
+            }.bind(this));
+        },
+        isShow(){
+            let account = localStorage.getItem('account');
+            if(account && account.indexOf('obj-') >= 0){
+                let o = JSON.parse(account.slice(4));
+                if([3,4,5].indexOf(o.role) >= 0){
+                    return true
+                }
+            }
+            return false
+        }
+    },
+    watch:{
+        ids(){
+            this.ids_list = this.ids;
+        }
+    },
+    template: `<div class="error-study-content" v-if="isShow()">
+                <el-select size="mini" v-model="number" :placeholder="$t('k1437')" v-if="showSelect">
+                    <el-option  v-for="n in numbers" :key="n" :label="n + $t('k688')" :value="n"></el-option>
+                </el-select>
+                <el-button :loading="isLoading" type="primary" size="mini" @click="submit">{{isStudent ? $t('k1438') : $t('k715')}}</el-button>
+            </div>`
+};
+</script>

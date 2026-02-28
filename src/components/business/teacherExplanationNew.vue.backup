@@ -1,0 +1,458 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: teacher-explanation-new
+export default {
+    props:['source', 'is-edit', 'params'],
+    data(){
+        return {
+            title: $i18n('k1760'),
+            dialogVisible: false,
+            textarea: '',
+            audio: '',
+            isLoading: false,
+            currId: '',
+            isShowEditBtn: true,
+            currTeacherId: null,
+            isClose: true,
+            dataSource: [],
+            pics: [],
+            dialogImageUrl: '',
+            audioSrc: '',
+            dialogVisible_img: false,
+            recordermap3visible: false,
+            isTeacher: true,
+        }
+    },
+    mounted:function(){
+        var _this = this;
+        this.hasCurrTeacher();
+        this.deleteImg = null;
+        window.addEventListener('keydown', function (event) {
+            if (event.ctrlKey === true && event.keyCode === 90) {//Ctrl+Z
+                event.returnvalue = false;
+                this.timer && clearTimeout(this.timer);
+                this.timer = setTimeout(function () {
+                    _this.CtrlZ()
+                })
+            }
+        }.bind(this))
+    },
+    watch: {
+        audio(value){
+        }
+    },
+    methods:{
+        CtrlZ(){
+            if(this.isDel && this.deleteImg){
+                this.pics.splice(this.deleteImg.index, 0, this.deleteImg.src);
+                this.deleteImg = null;
+                this.pics = JSON.parse(JSON.stringify(this.pics));
+                this.isDel = false;
+            }
+        },
+        isHidden: function(){
+            if(this.dialogVisible){
+                this.$message.error($i18n('k1761'))
+                return false;
+            }
+            return true;
+        },
+        dialogStatus: function(b){
+            if(this.isClose){
+                this.dialogVisible = b;
+            }
+        },
+        getStatus: function(){
+            return this.dialogVisible;
+        },
+        close: function(b){
+            this.isClose = b;
+        },
+        //判断当前老师是否已经添加讲解
+        hasCurrTeacher: function(){
+            var _this = this;
+            var isTeacher = this.getLoginType(cookie, '老师') || this.getLoginType(cookie, '助教');
+            this.isTeacher = isTeacher;
+            if(isTeacher){
+                var account = window.locStorage.get("account");
+                _this.currTeacherId = account.id;
+                var currentItem = null;
+                if(Array.isArray(_this.source)){
+                    _this.source.forEach(function (item) {
+                        if(item.teacher.id === account.id){
+                            currentItem = item;
+                            _this.isShowEditBtn = false;
+                        }
+                    });
+                }
+                _this.audio = currentItem ? currentItem.audio : '';
+            }
+            this.refresh()
+        },
+        refresh: function(data){
+            var d = data || this.source;
+            this.dataSource = d ? JSON.parse(JSON.stringify(d)) : [];
+
+        },
+        getLoginType: function(cookie,name){
+            var loginType;
+            ;(function (LoginType) {
+                //避免全局污染
+                var $_2 = '管理员', $_3 = '老师', $_4 = '助教',
+                    $_5 = '学生', $_6 = '销售', $_7 = '教务';
+
+                LoginType[LoginType[$_2] = '2'] = $_2;
+                LoginType[LoginType[$_3] = '3'] = $_3;
+                LoginType[LoginType[$_4] = '4'] = $_4;
+                LoginType[LoginType[$_5] = '5'] = $_5;
+                LoginType[LoginType[$_6] = '6'] = $_6;
+                LoginType[LoginType[$_7] = '7'] = $_7;
+
+            })( loginType || ( loginType = {}));
+
+            var roleUsing = _cookie.get('roleUsing_hwkx');
+            var value = loginType[name];
+
+            if(roleUsing){
+                return value === roleUsing;
+            }else{
+                return (name === loginType['2'] || name === loginType['学生'] )
+            }
+        },
+        add: function () {
+            this.title = $i18n('k1760');
+            this.cancel();
+            this.dialogStatus(true);
+            this.$nextTick(function () {
+                if(this.$refs.recorderMap3)this.$refs.recorderMap3.refresh(this.audio);
+            })
+        },
+        edit: function(item){
+            this.title = $i18n('k1762');
+            this.currId = item.id;
+            this.audio = item.audio;
+            this.textarea = item.parse;
+            this.pics = item.pics ? item.pics.split(',') : []
+            this.dialogStatus(true);
+            this.$nextTick(function () {
+                if(this.$refs.recorderMap3)this.$refs.recorderMap3.refresh(this.audio);
+            })
+        },
+        start: function(){
+        },
+        stop: function(e){
+        },
+        over(){},
+        recorderMap3over(){
+            let _this = this
+            // _this.closemap3visible()
+            if(this.$refs.recorderMap3){
+                if(!this.$refs.recorderMap3.isRecOver && this.$refs.recorderMap3.isRecStart){
+                    this.$message.error($i18n('k1779'))
+                    return
+                }
+            }
+            if(this.$refs.recorderMap3){
+                this.$refs.recorderMap3.over().then(function (options) {
+                    if(options && (options.blob || options.src)){
+                        if(options.blob){
+                            _this.updateFile(options.blob).then(function (res) {
+                                // _this.params['audio'] = res;
+                                _this.audio = res
+                                if(_this.$refs.audioplayer)_this.$refs.audioplayer.refresh();
+                            }).catch(function () {
+                                _this.isLoading = false;
+                            })
+                            _this.closemap3visible()
+                        }else{
+                            _this.params['audio'] = options.src;
+                            _this.audio = options.src
+                            _this.closemap3visible()
+                            if(_this.$refs.audioplayer)_this.$refs.audioplayer.refresh();
+                        }
+                    }else{
+                        _this.params['audio'] = '';
+                        _this.closemap3visible()
+                        if(_this.$refs.audioplayer)_this.$refs.audioplayer.refresh();
+                    }
+                })
+            }else{
+                _this.params['audio'] = _this.audio;
+                _this.closemap3visible()
+                if(_this.$refs.audioplayer)_this.$refs.audioplayer.refresh();
+            }
+        },
+        updateFileAjax: function(url, blob, name, success,error){
+            var form = new FormData();
+            form.append("file",blob);
+            form.append("filename", name);
+            $.ajax({
+                url: window.z_get_params(z_getServerUrl(url)) //上传接口地址
+                ,type:"POST"
+                ,contentType:false //让xhr自动处理Content-Type header，multipart/form-data需要生成随机的boundary
+                ,processData:false //不要处理data，让xhr自动处理
+                ,data:form
+                ,success:success
+                ,error:error
+            });
+        },
+        updateFile: function (blob) {
+            var _this = this;
+            return new Promise(function (resolve, inject) {
+                _this.submitLoading = true;
+                _this.updateFileAjax(window.location.origin + '/rest/opp/file/upxload', blob,'recorder.mp3', function(res){
+                    if(res && res.uri){
+                        resolve(res.uri)
+                    }else{
+                        inject()
+                    }
+                })
+            })
+        },
+        cancel: function () {
+            if(this.$refs.explanationDialog){
+                this.$refs.explanationDialog.destroyEvent()
+            }
+            this.dialogStatus(false);
+            this.currId = '';
+            this.audio = '';
+            this.textarea = '';
+        },
+        submit: function () {
+            var _this = this;
+            _this.isLoading = true;
+            this.$nextTick(function () {
+                _this.submitAjax()
+            })
+        },
+        /*提交到服务器*/
+        submitAjax() {
+            var _this = this;
+            var params = {
+                id: this.currId,
+                parse: this.textarea || '',
+                pics: _this.pics.join()
+            }
+            Object.assign(params, this.params);
+            params.audio = this.audio
+            if(params.parse.trim() === '' && params.pics === '' && !params.audio){
+                _this.$message.error($i18n('k1763'));
+                this.isLoading = false;
+                return;
+            }
+            z_post('/rest/opp/q/fmsparse/edit', params, function (res) {
+                _this.isLoading = false;
+                if(res && res.success){
+                    _this.submitSuccess(res.data);
+                    _this.$message.success($i18n('k557'));
+                    _this.isShowEditBtn = false;
+                }else{
+                    _this.$message.error($i18n('k1764'))
+                }
+            })
+        },
+        submitSuccess: function(data){
+            if(this.dataSource && this.dataSource.length > 0){
+                let isEdit = false;
+                this.dataSource.forEach(function (item) {
+                    if(item.id === data.id){
+                        isEdit = true
+                        item.parse = data.parse;
+                        item.audio = data.audio;
+                        item.pics = data.pics;
+                    }
+                })
+                if(!isEdit){
+                    this.dataSource.push(data)
+                }
+            }else{
+                this.dataSource = [data]
+            }
+            let arr = JSON.parse(JSON.stringify(this.dataSource));
+            this.$emit('success', arr);
+            this.dataSource = [];
+            this.$nextTick(function () {
+                this.refresh(arr);
+                this.cancel();
+            })
+        },
+        onBtnCancel: function () {
+            var _this = this;
+            this.$confirm($i18n('k7706'), $i18n('k189'), {
+                confirmButtonText: $i18n('k209'),
+                cancelButtonText: $i18n('k210'),
+                type: 'warning'
+            }).then(function () {
+                _this.cancel()
+            }).catch(function () {
+
+            })
+        },
+        videoSuccess: function (url, file) {
+            this.audio = url;
+            this.params['audio'] = url;
+            if(this.$refs.audioplayer)this.$refs.audioplayer.refresh();
+            this.$refs.recorderMap3 && this.$refs.recorderMap3.refresh(this.audio)
+        },
+        makePy(str){
+            str = str + '';
+            return str.substr(0,1);
+        },
+        onImgSuccess(file){
+            this.pics.push(file.url);
+            this.pics = JSON.parse(JSON.stringify(this.pics))
+        },
+        onImgDel(i, src){
+            this.pics.splice(i, 1);
+            this.pics = JSON.parse(JSON.stringify(this.pics))
+            this.deleteImg = {
+                index: i,
+                src: src
+            }
+            this.isDel = true;
+        },
+        onImgSee(src){
+            this.dialogVisible_img = true;
+            this.dialogImageUrl = src;
+        },
+        onAudioDel(){
+            this.audio = '';
+        },
+        closemap3visible(){
+            if(this.$refs.recorderMap3){
+                if(!this.$refs.recorderMap3.isRecOver && this.$refs.recorderMap3.isRecStart){
+                    this.$message.error($i18n('k1779'))
+                }else{
+                    this.recordermap3visible = false
+                }
+            }
+            // this.recordermap3visible = false
+        },
+        piclimittip(){
+            if(this.pics.length>=6){
+                this.$message.error($i18n('k1588')+6+$i18n('k1589'))
+            }
+        },
+        openmap3visibl(){
+            if(this.audio){
+                this.$message.error($i18n('k1588')+1+$i18n('k688')+$i18n('k916'))
+            }else{
+                this.recordermap3visible = true
+            }
+        },
+        openmap3visibl1(){
+            if(this.audio){
+                this.$message.error($i18n('k1588')+1+$i18n('k688')+$i18n('k916'))
+            }
+        },
+        aiComment(content){
+            this.textarea = content
+        },
+    },
+    template: `<div class="teacher-explanation">
+                 <el-dialog  v-dialogdrag :visible.sync="dialogVisible_img" append-to-body>
+                     <img width="100%" :src="dialogImageUrl" >
+                </el-dialog>
+                <el-button v-if="isEdit && isShowEditBtn && isTeacher" @click="add" type="primary" size="mini">{{$t('k1765')}}</el-button>
+                <div style="display: inline-block;width: 100%;" v-if="dataSource && dataSource.length>0">
+                    <div class="teacher-explanation-item" v-for="item in dataSource">
+                         <div class="flexDivBetween">
+                            <div class="flexDivStart">
+                                <head-img size="28" :src="item.teacher && item.teacher.photourl" :name="item.teacher ? item.teacher.name: ''"></head-img>
+                                <span class="name">{{item.teacher && item.teacher.name}}</span>
+                            </div>
+                            <span v-if="isEdit && item.teacher.id === currTeacherId" class="x-color-red x-title-14" style="float: right;cursor:pointer;margin-top: 4px;" @click="edit(item)">{{$t('k65')}}</span>
+                         </div>
+                         <p class="explanation-content x-margin-top-14">{{item.parse}}</p>
+                          <audio-player-1 :key="item.id" v-if="item.audio" theme="gray" style="max-width: 300px;height: 45px;margin-top: 10px;" :is-volume="false" :src="item.audio"></audio-player-1>
+                          <div class="flexDivStart" style="margin-top: 15px">
+                               <template v-if="item.pics">
+                                    <div class="te-img-item flexDivCenter" style="display: flex;justify-content: center;" v-for="src in (item.pics ? item.pics.split(',') : [])" @click.stop="onImgSee(src)">
+                                        <img :src="src" style="max-width:100%;max-height: 100px;border-radius: 5px;"></img>
+                                    </div>
+                              </template>
+                          </div>
+                    </div>
+                </div>
+                <div v-if="!dataSource || dataSource.length === 0" class="x-color-3">{{$t('k1766')}}</div>
+                <z-teacher-explanation-dialog
+                    ref="explanationDialog"
+                    v-if="dialogVisible"
+                    @close="cancel"
+                    :title="title"
+                >
+                    <el-dialog width="400px" :title="$t('k3286')" custom-class="recorder-dialog" :visible="recordermap3visible" @close="closemap3visible" append-to-body>
+                        <recorder-map3 style="height: 143px" v-if="recordermap3visible" ref="recorderMap3"  :over-button="false" :show-rec-time="true" :is-mask="false"  :src="audio"  :max-time="30"  @start="start" @over="over" @stop="stop"></recorder-map3>
+                        <div class="teacher-explanation-button-new">
+                            <el-button size="mini" @click="closemap3visible" style="border-radius: 4px;color: #EE5D50;border: 1px solid #EE5D50;">{{$t('k210')}}</el-button>
+                            <el-button size="mini" :loading="isLoading"  @click="recorderMap3over" type="primary" style="border-radius: 4px;">{{$t('k223')}}</el-button>
+                        </div>
+                    </el-dialog>
+                  <div v-loading="isLoading">
+                     <div class="teacher-explanation-box">
+                        <div class="teacher-explanation-box-input">
+                            <el-input type="textarea" :rows="2" :autosize="{ minRows: 2, maxRows: 10 }" :placeholder="$t('k1767')" v-model="textarea"></el-input>
+                        </div>
+                        <!-- 上传的图片列表 -->
+                        <!--<div class="up_piclist flexDivStart">
+                            <div class="up_piclist_i xiao-margin-r-8">
+                                <img class="up_piclist_iclose" width="100%" src="/org/image/icon_close.png" >
+                            </div>
+                        </div>-->
+                        <!-- 上传的音频、录音列表 -->
+                        <div v-if="audio" class="audiobox">
+                            <audio-player-1 ref="audioplayer" theme="gray" :src="audio"></audio-player-1>
+                            <img class="audio_piclist_iclose" width="100%" @click="onAudioDel" src="/org/image/icon_close.png" >
+                        </div>
+                        <div class="te-img-box flexDivStart" style="padding-left: 0px;" v-if="pics.length">
+                            <template v-for="(src, i) in pics">
+                                    <div class="te-img-item" style="display: flex;justify-content: center;" @click.stop="onImgSee(src)">
+                                        <img class="up_piclist_iclose" width="100%" @click.stop="onImgDel(i, src)" src="/org/image/icon_close.png" >
+                                        <div class="flexDivCenter" style="width: 46px;height: 46px;">
+                                            <img :src="src" style="width: 100%;border-radius: 5px;"></img>
+                                        </div>
+                                    </div>
+                            </template>
+                        </div>
+                        <div class="upfile_btns flexDivStart xiao-margin-t-18">
+                            <update-file :accept="['.png', '.jpg', '.webp','.gif', '.jpeg']" :file-size="100" :disabled="pics.length>=6?true:false" :is-progress="false" @success="onImgSuccess">
+                                <div class="flexDivBetween teacher-explanation-btn" @click="piclimittip"><img class="icon_explanation1" width="100%" src="/org/image/icon_explanation1.png" ><span style="color: #4E5969;font-size: 14px;">{{$t('k221')}}</span></div>
+                            </update-file>
+                            <market-update-video-new :value="audio" :disabled="audio?true:false" @success="videoSuccess">
+                                <div class="flexDivBetween teacher-explanation-btn" @click="openmap3visibl1"><img class="icon_explanation4" width="100%" src="/org/image/icon_explanation4.png" ><span style="color: #4E5969;font-size: 14px;">{{$t('k916')}} </span></div>
+                            </market-update-video-new>
+                            <div class="flexDivBetween teacher-explanation-btn" @click="openmap3visibl"><img class="icon_explanation3" width="100%" src="/org/image/icon_explanation3.png" ><span>{{$t('k3286')}}</span></div>
+                        </div>
+                        <div class="x-color-red x-title-12 xiao-margin-t-16"><i class="el-icon-warning-outline x-title-14"></i> {{$t('k7981')}} </div>
+                     </div>
+                     <div class="teacher-explanation-button-new">
+                        <el-popconfirm  placement="top" :confirmButtonText="$t('k223')"  :cancelButtonText="$t('k210')"  :title="$t('k1769')"  @onConfirm="" ></el-popconfirm>
+                        <el-button size="mini" @click="onBtnCancel" style="border-radius: 4px;color: #EE5D50;border: 1px solid #EE5D50;">{{$t('k210')}}</el-button>
+                        <el-button size="mini" :loading="isLoading"  @click="submit" type="primary" style="border-radius: 4px;">{{$t('k223')}}</el-button>
+                    </div>
+                    </div>
+                  <!--   <market-update-video :value="audio" @success="videoSuccess"></market-update-video>
+                     <div class="teacher-explanation-mp3" style="margin-top: 14px">
+                            <recorder-map3 style="height: 143px" ref="recorderMap3"  :over-button="false" :show-rec-time="true" :is-mask="false"  :src="audio"  :max-time="30"  @start="start" @stop="stop"></recorder-map3>
+                     </div>
+                     <div style="display: flex;justify-content: space-between; align-items: center;margin-top: 20px" class="market-title">
+                        <span class="x-title-14 x-color-1">{{$t('k1768')}}</span>
+                        <update-file :accept="['.png', '.jpg', '.webp','.gif', '.jpeg']" @success="onImgSuccess">{{$t('k1519')}}</update-file></div>
+                        <div class="te-img-box">
+                            <template v-for="(src, i) in pics">
+                                    <div class="te-img-item" @click.stop="onImgSee(src)">
+                                        <i class="el-icon-minus" @click.stop="onImgDel(i, src)"></i>
+                                        <el-avatar shape="square" :size="100" fit="contain" :src="src"></el-avatar>
+                                    </div>
+                            </template>
+                        </div>
+                        <div class="teacher-explanation-button">
+                            <el-popconfirm  placement="top" :confirmButtonText="$t('k223')"  :cancelButtonText="$t('k210')"  :title="$t('k1769')"  @onConfirm="" ></el-popconfirm>
+                            <el-button @click="onBtnCancel" style="width: 110px;height: 40px;border-radius: 4px;">{{$t('k210')}}</el-button>
+                            <el-button :loading="isLoading"  @click="submit" type="primary" style="width: 110px;height: 40px;border-radius: 4px;">{{$t('k1115')}}</el-button>
+                        </div>
+                    </div> -->
+                </z-teacher-explanation-dialog>
+        </div>`
+};
+</script>

@@ -1,0 +1,36 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: hmk-media
+export default {
+    props: ['medias'],
+    mounted(){
+        this.init()
+    },
+    methods:{
+        init(){
+            var o = document.getElementById("hmkVideo");
+            if(!o){
+                return
+            }
+
+            var width = o.offsetWidth-100; //宽度
+
+            new ZVideo({
+                id: '#hmkVideo',
+                width: width, //视频宽度
+                height:  width /  16 * 9, //视频高度
+                playbackRates: [0.7, 1.0, 1.5, 2.0], //播放速度, 暂时没开发
+                autoplay: false, //如果true,浏览器准备好时开始播放。
+                muted: false, // 静音。
+                loop: false, // 导致视频一结束就重新开始。
+                poster: null, //封面
+                sources: this.medias
+            })
+        },
+    },
+    template: `<div class="grid-item marginTop20" v-if="medias && medias.length>0">
+                        <p class="fc-black fontSize16 bold">{{$t('k1561')}}</p>
+                        <div id="hmkVideo" style="width: 100%;margin-top: 10px;"></div>
+                    </div>`
+};
+</script>

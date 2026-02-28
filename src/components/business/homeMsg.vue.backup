@@ -1,0 +1,152 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: home-msg
+export default {
+    data() {
+        return {
+            notificationDrawer:false,
+            loading:false,
+            drawerLoading:false,
+            loadingMore:false,
+            noMoreData:false,
+            pageid:0,
+            teaHomeMsgData:[],
+            drawerMsgData:[],
+            msgTotal:"",
+            flag:1,//1为查看全部，2为查看未读
+        }
+    },
+    mounted(){
+        this.getDrawerMsg()
+    },
+    methods: {
+        getHomeMsg(){
+            let that = this
+            this.loading = true
+            get({
+                url:TeacherApi.teaSitemsgList,
+                params: {
+                    pageid:1,
+                    pagesize:20,
+                },
+                onSuccess:function (respone) {
+                    that.teaHomeMsgData = respone.data;
+                },
+                onFailure:function (message) {},
+                onFinished:function () {that.loading = false}
+            });
+        },
+        checkUnReaded(){//查看未读
+            this.pageid=0
+            this.noMoreData = false
+            this.flag = this.flag==1?2:1
+            this.getDrawerMsg(this.flag==2)
+        },
+        getDrawerMsg(isCheckUnReaded){
+            if(this.pageid!=0 && (this.drawerLoading || this.loadingMore)){
+                return
+            }
+            this.pageid++;
+            if(this.pageid==1){
+                this.drawerLoading = true
+                this.noMoreData = false
+            }else{
+                if(this.noMoreData){return}
+                this.loadingMore = true
+            }
+            let that = this
+            get({
+                url:TeacherApi.teaSitemsgList,
+                params: {
+                    pageid:this.pageid,
+                    pagesize:30,
+                    readed:isCheckUnReaded?false:""
+                },
+                onSuccess:function (respone) {
+                    if(respone.data){
+                        if(that.pageid==1){
+                            that.drawerMsgData = respone.data
+                        }else{
+                            that.drawerMsgData = that.drawerMsgData.concat(respone.data)
+                        }
+                    }
+                    that.msgTotal = respone.unreadNum?respone.unreadNum:""
+
+
+                    if(that.pageid>=respone.pages.pages){
+                        that.noMoreData = true
+                    }
+                    that.loadingMore = false
+                },
+                onFailure:function (message) {},
+                onFinished:function () {that.drawerLoading = false}
+            });
+        },
+        loadMore() {
+            this.getDrawerMsg()
+        },
+        onMsgRead(id,index){
+            if(this.drawerMsgData[index].readed){
+                return
+            }
+            this.readMsg(1,id,index)
+        },
+        readMsg(flag,id,index){
+            let that = this
+            post({
+                url:TeacherApi.teaSitemsgRead,
+                params: {
+                    id:id?id:"",
+                    all:flag==2?true:false,
+                },
+                onSuccess:function (respone) {
+                    if(flag==2){
+                        that.drawerMsgData.forEach((item)=>{
+                            item.readed = true
+                        })
+                        that.msgTotal = 0
+                    }else{
+                        that.drawerMsgData[index].readed = true
+                        that.msgTotal--
+                    }
+                },
+                onFailure:function (message) {},
+                onFinished:function () {}
+            });
+        },
+    },
+    template: `
+        <div>
+             <div style="position: relative;width: fit-content;" @click="notificationDrawer=true">
+                <xx-button-icon variant="standard" :tooltip="$t('k7710')" icon="/org/image/root-remind.png" />
+                <p v-if="msgTotal && msgTotal>0" class="root-role-lable" style="position: absolute;right: -5px;top:1px;height: 16px;line-height: 13px;padding: 2px 5px;">{{msgTotal}}</p>
+            </div>
+            <el-drawer
+              :title="$t('k7710')"
+              :visible.sync="notificationDrawer"
+              size="300px"
+             :append-to-body="true"
+              direction="rtl">
+              <div slot="title">
+                <div class="flexDiv">
+                    <p class="fontSize16 bold fc-black">{{$t('k7710')}}</p>
+                    <p v-if="msgTotal && msgTotal>0" class="root-role-lable">{{msgTotal}}</p>
+                </div>
+              </div>
+              
+              <div  v-infinite-scroll="loadMore" infinite-scroll-distance="10" infinite-scroll-disabled="noMoreData">
+                <p style="position: fixed;top:45px;right: 30px;"><el-button type="text" size="small" @click="checkUnReaded">{{flag==1?$t('k7723'):$t('k5')}}</el-button> / <el-button type="text" size="small" style="margin-left: 0;" @click="readMsg(2)">{{$t('k7712')}}</el-button></p>
+                <div v-loading="drawerLoading" style="min-height: 300px;">
+                    <div v-for="(item,index) in drawerMsgData" @mouseenter="onMsgRead(item.id,index)" :class="item.readed?'':'msg-red-point'" class="flex fc-gray-deep tea-home-msg-more ">
+                    <p :style="item.readed?'':'margin-left: 12px;'">{{item.title}}</p>
+                </div>
+</div>
+                <p v-if="loadingMore" class="marginTop10 marginBottom10" style="text-align: center">{{$t('k16')}}...</p>
+                <p v-if="noMoreData && !loadingMore && !drawerLoading && drawerMsgData.length>0" class="marginTop10 marginBottom10" style="text-align: center;">{{$t('k24')}}</p>
+              </div>
+              <empty v-if="drawerMsgData.length==0 && !drawerLoading" style="margin-top: 50px;">{{$t('k1440')}}</empty>
+            </el-drawer>
+        </div>
+    `
+};
+</script>

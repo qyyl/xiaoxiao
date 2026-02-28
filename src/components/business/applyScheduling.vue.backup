@@ -1,0 +1,125 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: apply-scheduling
+export default {
+    data() {
+        return {
+            showDialog: false,
+            dialogLoading:false,
+            remark:"",
+            selectClassId:"",
+            classStudentsData:[],
+            loadingStudent:false,
+            allClassData:[],
+        }
+    },
+    mounted() {
+        this.getAllClass()
+    },
+    methods: {
+        onStudentsShow(){
+            this.getClassStudentListData()
+        },
+        getAllClass(){
+            let that = this
+            get({
+                url:salesmanApi.getClasses,
+                params:{
+                    dlall:1
+                },
+                onSuccess:function (res) {
+                    that.allClassData = res.data || [];
+                },
+                onFailure:function (message) {},
+                onFinished:function () {}
+            });
+        },
+        //获取班级学生列表数据
+        getClassStudentListData(id) {
+            let that = this
+            this.loadingStudent = true
+            get({
+                url:salesmanApi.getStudentByClass,
+                // url:"/rest/opp/student/list",
+                params:{
+                    clzids:id?id:this.selectClassId,
+                    dlall:1,
+                    withended:true
+                },
+                onSuccess:function (respone) {
+                    // vue.dataTotal = respone.total;
+                    that.classStudentsData = respone.data;
+
+                },
+                onFailure:function (message) {
+
+                },
+                onFinished:function () {
+                    that.loadingStudent = false
+                }
+            });
+        },
+        showStudentList(){
+            this.showDialog =true
+        },
+        submit(){
+            if(!this.selectClassId){
+                this.$message.error(this.$t('k363'));
+                return
+            }
+            let that = this
+            this.dialogLoading = true
+            post({
+                url:adminApi.applyScheduleAdd,
+                params:{
+                    clzid:this.selectClassId,
+                    applyremark:this.remark
+                },
+                onSuccess:function (respone) {
+                    that.showDialog = false
+                    that.$emit('apply')
+                },
+                onFailure:function (message) {
+
+                },
+                onFinished:function () {
+                    that.dialogLoading = false
+                }
+            });
+        },
+    },
+    template: `<span>
+    <el-button type="primary" size="mini"  class="x-button" @click="showStudentList">{{$t('k7961')}}</el-button>
+    <el-dialog :title="$t('k7961')"  v-dialogdrag :visible.sync="showDialog" width="400px" :close-on-click-modal = "false">
+        <div v-loading="dialogLoading" >
+            <p>{{$t('k11')}}</p>
+            <div class="flexDiv marginTop10">
+                <el-select filterable v-model="selectClassId" :placeholder="$t('k363')" size="mini" style="width: 220px;" >
+                    <el-option :label="item.name" :value="item.id" v-for="item in allClassData"></el-option>
+                </el-select>
+                <el-popover
+                    placement="bottom"
+                    width="350"
+                    @show="onStudentsShow"
+                    trigger="click">
+                    <div v-loading="loadingStudent">
+                        <p>{{$t('k43')}}</p>
+                        <div class="marginTop10" style="display: grid;grid-template-columns:repeat(2, 1fr);grid-gap:0px;border: 1px solid #E2E7ED;border-radius: 8px;max-height: 400px;min-height:100px;overflow-y: auto;padding-bottom: 10px;">
+                            <li v-for="item in classStudentsData" style="margin: 10px 0 0 10px;"><head-img :src="item.photourl" :name="item.name" :size="32" :key="item.id" showname></head-img></li>
+                        </div>
+                        <p class="marginTop10">{{$t('k7965').replace('##',classStudentsData.length || 0)}}</p>
+                    </div>
+                    <el-button v-show="selectClassId" slot="reference" type="text" size="small" class="marginLeft15">{{$t('k7964')}}</el-button>
+                  </el-popover>
+            </div>
+            <p class="marginTop20">{{$t('k94')}}</p>
+            <el-input class="marginTop10" type="textarea" :autosize="{ minRows: 5, maxRows: 8}" v-model="remark" maxlength="300" show-word-limit></el-input>
+        </div>
+        <div slot="footer" class="dialog-footer">
+            <el-button @click="showDialog = false" size="mini" :disabled="dialogLoading">{{$t('k210')}}</el-button>
+            <el-button type="primary" size="mini" @click="submit" :disabled="dialogLoading">{{$t('k209')}}</el-button>
+        </div>
+    </el-dialog>
+</span>`
+};
+</script>

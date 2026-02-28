@@ -1,0 +1,39 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: daka-icon
+export default {
+    props: {
+        type: {
+            type: Number,
+            default: 1
+        },
+        vip: {
+            type: Boolean,
+            default: false
+        },
+        disabled: {
+            type: Boolean,
+            default: false
+        }
+    },
+    data(){
+        return {
+            o:{
+                1: {icon: '/org/myClass/img/daka-3.png', name: $i18n('k221')},
+                2: {icon: '/org/myClass/img/daka-2.png', name: $i18n('k917')},
+                3: {icon: '/org/myClass/img/daka-4.png', name: $i18n('k916')},
+                4: {icon: '/org/myClass/img/daka-28.png', name: $i18n('k1808')},
+                5: {icon: '/org/myClass/img/daka-29.png', name: $i18n('本地上传')},
+            }
+        }
+    },
+    methods: {
+        handelClick(){
+            if(!this.disabled){
+                this.$emit('click')
+            }
+        }
+    },
+    template: `<span @click="handelClick" class="da-hwk-btn" :class="{disabled: disabled}"><img class="da-hwk-vip" v-if="vip" src="/org/myClass/img/daka-7.png"><img :src="o[type].icon"><span>{{o[type].name}}</span></span>`
+};
+</script>

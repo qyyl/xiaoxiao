@@ -1,0 +1,28 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: chart-line-menu
+export default     {
+        props:["xAxis","data","color","text","title","type","char","noDays","noDetail","unit","noMenu","tooltip"],
+        methods:{
+            daysCountChange(daysCount, keyPath,type){
+                this.$emit('change',type,daysCount)
+            },
+            showDetail(type){
+                this.$emit('click',type)
+            },
+        },
+        template: `<div class="x-shadow" style="background: white;padding: 10px;border-radius: 14px;">
+                    <div class="statisticsTitle" style="border-bottom: #EEEEEE solid 1px;">
+                        <p>{{title}}</p>
+                        <div v-if="!noMenu" style="display: flex;align-items: center;height:39px;margin-bottom: 1px;">
+                            <el-menu v-if="!noDays" default-active="7" class="el-menu-demo" mode="horizontal" @select="(key,keyPath) => daysCountChange(key,keyPath,type)">
+                                <el-menu-item index="7" >{{$t('k1600')}}</el-menu-item>
+                                <el-menu-item index="30" >{{$t('k1601')}}</el-menu-item>
+                            </el-menu>
+                            <p v-if="!noDetail" class="cursorPointer" style="color:#BBB;font-size: 14px;" @click="showDetail(type)">{{$t('k267')}}<i class="el-icon-arrow-right"></i></p>
+                        </div>
+                    </div>
+                    <chart-line :x-axis="xAxis" :tooltip="tooltip" :data="data" :colors="color" :char="char" :text="text" :unit="unit" style="width: 100%;height:250px;"></chart-line>
+                </div>`
+    };
+</script>

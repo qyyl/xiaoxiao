@@ -1,0 +1,71 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: system-tab
+export default {
+    props: ['list', 'label', 'default-index', 'disableds', 'no-show', 'first-trigger'],
+    data(){
+        return {
+            active: 0,
+            tabList: [],
+            toDisableds: []
+        }
+    },
+    created(){
+        this.toDisableds = this.disableds || []
+        this.tabList = this.list;
+        if(typeof this.defaultIndex === 'number'){
+            this.active = this.defaultIndex
+        }else{
+            this.active = 0
+            // console.error('The default-index property is of type number')
+        }
+    },
+    watch:{
+        list(list){
+            this.tabList = list
+        },
+        disableds(list){
+            this.toDisableds = this.disableds
+        }
+    },
+    mounted(){
+        if(this.firstTrigger !== false){
+            this.change()
+        }
+    },
+    methods: {
+        change(){
+            if(this.tabList[this.active]){
+                this.$emit('change', this.active, this.tabList[this.active])
+            }
+        },
+        click(i){
+            if(this.toDisableds.indexOf(i) > -1){
+                return
+            }
+            this.active = i;
+            this.change()
+        },
+        disabled(list){
+            this.toDisableds = list
+        },
+        reset(i){
+            this.active = i || 0;
+        }
+    },
+    template: `
+        <div class="system-tab xiao-padding-l-20 xiao-padding-r-20 flexDivBetween">
+            <div class="system-tab xiao-font-18 x-title-bold xiao-color-1 x-flex-box x-flex-center"  style="box-shadow: none">
+                <template v-for="(item, i) in tabList">
+                    <template v-if="noShow ? noShow.indexOf(i) < 0: true">
+                        <span @click="click(i)" class="system-tab-item x-pointer" :class="{'xiao-color-blue active': i === active, disabled: toDisableds.indexOf(i) > -1}">{{label ? item[label] : item}}</span>
+                        <slot :name="'slot'+i"></slot>
+                    </template>
+                </template>
+            </div>
+            <slot name="right"></slot>
+        </div>
+        
+    `
+};
+</script>

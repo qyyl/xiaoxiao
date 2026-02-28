@@ -1,0 +1,155 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: market-update-video-new
+export default {
+    props:{
+        value:{
+            type: String,
+            default: '',
+        },
+        disabled:{
+            type: Boolean,
+            default: false,
+        },
+    },
+    data: function(){
+        return {
+            url: null,
+            isLoading: false,
+            action: '/rest/opp/file/upxload',
+            dialogVisible: false,
+            type: '',
+            btnString: $i18n('k1526'),
+            progress: 0,
+        }
+    },
+    created: function(){
+        if(this.value){
+            this.url = this.value;
+            this.btnString = $i18n('k1526');
+        }
+    },
+    methods:{
+        success: function (res, file) {
+            if(res.response.success){
+                if(this.type === 'audio' && this.$refs.AUDIO){
+                    this.$refs.AUDIO.refresh()
+                }
+                this.btnString = $i18n('k1526');
+                this.$emit('success', res.url, file, this.type)
+            }else{
+                this.$message.error($i18n('k1527'))
+            }
+            this.isLoading = false;
+        },
+        base64: function(file, func){
+            var reader = new FileReader();
+            reader.onload = function(e){
+                func && func(e.target.result);
+            }
+            // 传入一个参数对象即可得到基于该参数对象的文本内容
+            reader.readAsDataURL(file);
+        },
+        sizeM: function(size){
+            return size / 1024 / 1024;
+        },
+        z_updateProgress: function(url, file, progress) {
+            return new Promise(function (resolve, inject) {
+                var format  = new FormData();
+                if(Array.isArray(file)){
+                    file.forEach(function (item) {
+                        format.append("file",item);
+                    })
+                }else{
+                    format.append("file",file);
+                }
+                $.ajax({
+                    url: window.z_get_params(z_getServerUrl(url)),
+                    type: "POST",
+                    data: format,
+                    contentType: false,//必须false才会自动加上正确的Content-Type
+                    processData: false,//必须false才会避开jQuery对 formdata 的默认处理
+                    xhr: function () { //获取ajaxSettings中的xhr对象，为它的upload属性绑定progress事件的处理函数
+                        var  myXhr = $.ajaxSettings.xhr();
+                        if (myXhr.upload) { //检查upload属性是否存在
+                            //绑定progress事件的回调函数
+                            myXhr.upload.addEventListener('progress',   function(e) {
+                                var pro = e.loaded / e.total * 100;
+                                progress(parseInt(pro >= 98 ? 98 : pro))
+                            }, false);
+                        }
+                        return myXhr; //xhr对象返回给jQuery使用
+                    },
+                    success: function (res) {
+                        if(res.success){
+                            res['file'] = file;
+                            resolve(res)
+                        }else{
+                            inject()
+                        }
+                    },
+                    error: inject
+                })
+            })
+        },
+        beforeUpload: function (file) {
+            var type = '';
+            try {
+                type = (file.type.split('/')[0]).toLowerCase();
+            }catch (e) {
+                console.log(e);
+            }
+            var isAUDIO = type === 'audio';
+            if(!isAUDIO){
+                this.$message.error($i18n('k1528'))
+                return false;
+            }
+            var size = this.sizeM(file.size);
+            if(size > 30){
+                this.$message.error($i18n('k957'))
+                return false;
+            }
+            this.base64(file,func.bind(this));
+            this.type = type;
+            this.isLoading = true;
+            function func(base64) {
+                this.url = base64;
+                this.type = type;
+            }
+            return true;
+        },
+        onPlay: function () {
+            this.dialogVisible = true;
+        },
+        httpRequest: function (options) {
+            this.progress = 0;
+            let up = new OSSUpload();
+            up.addEventListener('progress', (pro) => {
+                this.progress = pro.toFixed(0);
+            })
+            up.upload(options.file).then(res => {
+                this.progress = 100;
+                this.success(res, options.file);
+                this.isLoading = false;
+            }).catch(() => {
+                this.$message({
+                    message: $i18n('k966'),
+                    type:'error'
+                });
+                this.isUpdateLoading = false;
+            })
+        },
+    },
+    template: `<el-upload
+                    class="market-update"
+                    :action="action"
+                    :on-success="success"
+                    :before-upload="beforeUpload"
+                    :http-request="httpRequest"
+                    :disabled="disabled"
+                    >
+                    <slot></slot>
+                </el-upload>
+               `
+};
+</script>

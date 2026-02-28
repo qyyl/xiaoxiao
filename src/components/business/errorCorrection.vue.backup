@@ -1,0 +1,114 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: error-correction
+export default {
+    props:['params'],
+    data(){
+        return {
+            dialogVisible: false,
+            types:[],
+            activeItem: {},
+            textarea:'',
+            subLoading: false,
+            isLoading: false,
+            isLogin: true,
+            isHas: false
+        }
+    },
+
+    mounted(){
+        if(this.params && this.params.exid && (this.params.exid + '').indexOf('tors_') > -1){
+            // this.isHas = true
+        }
+        try {
+            if(cookie){
+                this.isLogin = z_isLogin(cookie)
+            }
+        }catch (e){
+            console.log(e)
+        }
+    },
+    methods:{
+        getList: function(){
+            let types_lang = {"材料":"k1176", "答案":"k1084", "解析":"k4505", "其他":"k4677", }
+            var _this = this;
+            _this.isLoading = true;
+            var url = '/rest/opp/error/types/get';
+            $.get(window.z_get_params(z_getServerUrl(url)), function (res) {
+                _this.isLoading = false;
+                if(res && res.success && Array.isArray(res.data) && res.data.length > 0){
+                    res.data = res.data.map(function (item){
+                        item.lang = types_lang[item.value] ? _this.$t(types_lang[item.value]) : item.value
+                        return item
+                    })
+                    _this.activeItem = res.data[0];
+                    _this.types = res.data;
+                }
+            });
+        },
+        clear: function(){
+            this.isLoading = false;
+            this.textarea = '';
+        },
+        handleClick: function () {
+            this.dialogVisible = true;
+            this.clear();
+            this.getList();
+        },
+        itemClick: function (item) {
+            this.activeItem = item
+        },
+        onCancel: function () {
+            this.dialogVisible = false;
+            this.clear();
+        },
+        onSubmit () {
+            if(!this.textarea.trim()){
+                this.$message({
+                    message:$i18n('k1428'),
+                    type:'error'
+                });
+                return;
+            }
+            var _this = this;
+            this.subLoading = true;
+            this.params['errordesc'] = this.textarea;
+            this.params['errortype'] = this.activeItem.key;
+            var url = '/rest/opp/error/report';
+            $.post(window.z_get_params(z_getServerUrl(url)), this.params,function (res) {
+                _this.subLoading = false;
+                if(res && res.success){
+                    _this.$message({
+                        message:$i18n('k1429'),
+                        type:'success'
+                    });
+                    _this.dialogVisible = false;
+                }else{
+                    _this.$message({
+                        message:$i18n('k593'),
+                        type:'error'
+                    })
+                }
+            });
+        }
+    },
+    template: `<div class="error-correction-box" v-if="!isHas">
+                    <div v-if="$root.theIngAccROLE" style="color: #3984F8;cursor: pointer;" @click="handleClick">{{$t('k1430')}}</div>
+                    <el-dialog v-dialogdrag :close-on-click-modal="false"  :title="$t('k1431')"  :visible.sync="dialogVisible" width="500">
+                       <div class="error-correction-content" v-loading="isLoading">
+                        <p class="error-correction-title">{{$t('k1432')}}</p>
+                        <p class="error-correction-type">
+                             <span style="color: #bababa;background: transparent;padding: 0;" v-if="!types || types.length <= 0">{{$t('k1433')}}</span>
+                            <span  v-else @click="itemClick(item)" v-for="item in types" :class="{active: item.key === activeItem.key}">{{item.lang}}</span>
+                        </p>
+                      <p class="error-correction-title" style="margin-top: 20px;">{{$t('k1434')}}</p>
+                      <el-input style="margin-top: 10px;" type="textarea" :rows="4" :placeholder="$t('k1435')" v-model="textarea" maxlength="2000" show-word-limit>
+                        </el-input>
+                        <p style="text-align: center;margin-top: 40px;margin-bottom: 20px;">
+                            <el-button style="padding: 10px 26px;" type="primary" @click="onSubmit" :loading="subLoading">{{$t('k223')}}</el-button>
+                        </p>
+                      </div>
+                    </el-dialog>
+                </div>`
+};
+</script>

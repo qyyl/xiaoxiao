@@ -1,0 +1,108 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: exchange-code-dialog
+export default {
+    // props: ["list", "length", "text"],
+    data() {
+        return {
+            showdialog: false,
+            show: false,
+            qzvipinfo: null,
+            isadd:false,
+            exchangeCode: '',
+        };
+    },
+    mounted() {
+        if(localStorage.getItem('qzvipinfo')){
+            this.qzvipinfo = JSON.parse(localStorage.getItem('qzvipinfo'))
+        }
+    },
+    methods: {
+        closeToast(){
+            this.isadd = false
+            this.$refs.vipToast.hide()
+        },
+        // 校校class 不是VIP点击提示添加小助手
+        showToast(){
+            this.$refs.vipToast.show()
+        },
+        exchange(){
+            if(!this.exchangeCode){
+                this.$message.error($i18n('请输入兑换码'))
+                return
+            }
+            var params = {
+                cdkey: this.exchangeCode
+            }
+            z_post('/rest/quizgo/vip/code/use',params,(res)=>{
+                if(res.success){
+                    this.$message.success($i18n('兑换成功'))
+                    this.closeToast()
+                    this.refreshUserdata()
+                }else{
+                    this.$message.error(res.messages)
+                }
+            })
+        },
+        refreshUserdata(){
+            var account = z_getAccount()
+            var params = {
+                token: account.token,
+                role: account.role,
+            }
+            var that = this
+            post({
+                url: z_getServerUrl("/rest/quizgo/acc/token/login"),
+                params: params,
+                onSuccess: function (respone, reqs) {
+                    if(respone.success){
+                        locStorage.set("account", respone.account);
+                        if (reqs && reqs.getResponseHeader && reqs.getResponseHeader('x-xiao-token')) {
+                            cookie.set2("x-xiao-token", reqs.getResponseHeader('x-xiao-token'));
+                        }
+                        cookie.set2("token", respone.account.token);
+                        cookie.set2("userId", respone.account.id);
+                        cookie.set2("roleUsing", respone.account.role);
+                        cookie.set2("vipStudent", respone.account.vip);
+                        locStorage.set("roleUsing", respone.roleUsing);
+                        if(respone && respone.qzvipinfo){
+                            that.qzvipinfo = respone.qzvipinfo || {};
+                            localStorage.setItem('qzvipinfo',JSON.stringify(respone.qzvipinfo))
+                        }
+
+                    }
+                },
+                onFailure: function (message) {
+                    vue.$message.error(message);
+                },
+                onFinished: function () {
+                    vue.autologinloading = false;
+                }
+            });
+        },
+        added(){
+            this.isadd = true
+        },
+    },
+    template: `
+            <z-dialog ref="vipToast" :is-footer="false"  @close="closeToast">
+              <template v-if="!isadd">
+                  <div class="flexDivStart flexColumnDiv">
+                      <div class="fontSize18 bold x-color-1">{{$t('免费领取专业版使用权限')}}</div>
+                      <div class="fontSize14 xiao-color-3 xiao-margin-t-10">{{$t('添加小助手微信免费领取专业版使用权限')}}</div>
+                      <div class="xiao-margin-t-10"><img style="width:300px;height:300px;" src="/org/image/xiaozhushou_qrcode1.jpg"></img></div>
+                      <div @click="added" class="xiao-margin-t-20 xiao-bg-blue x-border-radius-8 x-color-white x-text-center x-pointer" style="padding:10px 20px;">{{$t('我已添加')}}</div>
+                  </div>
+              </template>
+              <template v-else>
+                  <div class="flexDivStart flexColumnDiv x-flex-start">
+                      <div class="fontSize18 bold x-color-1">{{$t('兑换码')}}</div>
+                      <div class="fontSize14 xiao-color-3 xiao-margin-t-10">{{$t('添加小助手微信免费领取')}}</div>
+                      <el-input class="xiao-margin-t-10" type="text" size="mini" :placeholder="$t('请输入兑换码')" v-model="exchangeCode"></el-input>
+                  </div>
+                  <div @click="exchange" class="xiao-margin-t-20 xiao-bg-blue x-border-radius-8 x-color-white x-text-center x-pointer" style="width: 120px;padding:10px 20px;margin:20px auto 0 auto;">{{$t('兑换')}}</div>
+              </template>
+          </z-dialog>
+      `
+};
+</script>

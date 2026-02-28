@@ -1,0 +1,260 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: pte-audioplayer
+export default     {
+        props:{
+            src: {
+                type: String,
+                default: 'qq'
+            },
+            countdown: {
+                type: Number,
+                default: 3
+            },
+            showbtn: {
+                type: Boolean,
+                default: false
+            }
+        },
+        data() {
+            return {
+                currentState:1,//0为点击开始播放，1为正在倒计时，2为正在播放，3为播放结束
+                countDownSecondPlayer:5,//倒计时秒数
+                loadCount:0,//加载次数
+                loading:true,//是否正在加载
+                playing: false,//是否正在播放
+                audioPlayerProgress:0,
+                audioVolumeProgress:100,
+
+                currentTime: 0,// 音频当前播放时长
+                maxTime: 0,// 音频最大播放时长
+                isIpad:false,
+            }
+        },
+        mounted(){
+            this.isIpad = ( navigator.userAgent.match(/(iPad)/) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && !this.showbtn;
+            if(this.showbtn || this.isIpad){
+                this.currentState = 0;
+            }
+            audioplayerThat = this;
+            this.countDownSecondPlayer = parseInt(this.countdown)+1;
+            window.addEventListener('online', function(){
+                if(audioplayerThat.loading && that.maxTime==0){
+                    audioplayerThat.$refs.audio.load();
+                }
+            })
+            var scale = function (btn,bar){
+                this.btn=document.getElementById(btn);
+                this.bar=document.getElementById(bar);
+                this.init();
+            };
+            scale.prototype={
+                init:function (){
+                    var f=this,g=document,b=window,m=Math;
+                    f.btn.onmousedown=function (e){
+                        var x=(e||b.event).clientX;
+                        var l=this.offsetLeft;
+                        var max=f.bar.offsetWidth-this.offsetWidth;
+                        g.onmousemove=function (e){
+                            var thisX=(e||b.event).clientX;
+                            var to=m.min(max,m.max(0,l+(thisX-x)));
+                            f.btn.style.left=to+'px';
+                            f.ondrag(m.round(m.max(0,to/max)*100),to);
+                            b.getSelection ? b.getSelection().removeAllRanges() : g.selection.empty();
+                        };
+                        g.onmouseup=function (e) {
+                            this.onmousemove=null
+                            locStorage.set("pteAudioVolume", audioplayerThat.$refs.audio.volume);
+                        };
+                    };
+                },
+                ondrag:function (pos,x){
+                    audioplayerThat.$refs.audio.volume = 1.0 * pos/100;
+
+                }
+            }
+            new scale("volumeBtn","volumeBar")
+            if(!this.showbtn && !this.isIpad){
+                this.countDown();
+            }
+
+            document.getElementById("volumeBtn").style.left=189 * locStorage.get("pteAudioVolume", 1)+"px"
+            console.log(200 * locStorage.get("pteAudioVolume", 1))
+            // document.getElementById("volumeBtn").style.left = 100+"px"
+
+        },
+        beforeDestroy(){
+            if(this.playing){
+                this.$refs.audio.pause()
+            }
+            clearTimeout($audioplayerTimerId)
+            this.currentState = 1;
+        },
+        methods:{
+            //停止播放或者停止倒计时
+            stopPlayOrCountdown(){
+                if(this.playing){
+                    this.$refs.audio.pause()
+                }
+                clearTimeout($audioplayerTimerId)
+            },
+            // 播放音频
+            play () {
+                if(this.playing ){
+                    return;
+                }
+                this.$refs.audio.currentTime = 0;
+                this.playing = true;
+                this.$refs.audio.play()
+                this.$refs.audio.volume = locStorage.get("pteAudioVolume", 1);
+                if(this.isIpad){
+                    this.$emit('audioplay',this.maxTime)
+                }
+            },
+            // 暂停音频
+            pause () {
+                this.playing = false;
+                if(this.$refs.audio){
+                    this.$refs.audio.pause()
+                }
+            },
+            // 当音频播放
+            onPlay (res) {
+                this.currentState=2;
+                this.playing = true;
+                this.loading = false;
+
+                let target = res.target
+                let audios = document.getElementsByTagName('audio');
+                [...audios].forEach((item) => {
+                    if(item !== target){
+                        item.pause()
+                    }
+                })
+            },
+            // 当音频暂停
+            onPause () {
+                this.playing = false;
+            },
+            //当加载完毕
+            onLoadedmetadata(res){
+                this.playing = false;
+                this.loading = false;
+                this.maxTime = parseInt(res.target.duration);
+            },
+            // 当timeupdate事件大概每秒一次，用来更新音频流的当前播放时间
+            onTimeupdate(res) {
+                this.currentTime = res.target.currentTime;
+                this.audioPlayerProgress = parseInt(this.currentTime / this.maxTime * 100)
+
+                let progress = document.getElementsByClassName("pte-audioplayer-progressBar")[0];
+                if(progress){
+                    progress.style.width= this.audioPlayerProgress+'%';
+                }
+            },
+            onEnded: function () {
+                this.currentState=3;
+                this.$emit('audioend')
+            },
+            // 当发生错误, 就出现loading状态
+            onError () {
+                this.loading = true;
+                var that = this;
+                if(audioplayerThatloadCount<6){
+                    setTimeout(function () {
+                        audioplayerThat.$refs.audio.load();
+                        audioplayerThat.loadCount++;
+                    },5000)
+                }else{
+                    this.loading = false;
+                }
+            },
+            // 拖动进度条，改变当前时间，index是进度条改变时的回调函数的参数0-100之间，需要换算成实际时间
+            audioProgressChange(value) {
+                this.$refs.audio.currentTime = parseInt(value / 100 * this.maxTime)
+            },
+            //拖动音量条改变
+            audioVolumeChange(value){
+                this.$refs.audio.volume = 1.0 * value/100;
+            },
+            countDown(){
+                if (this.countDownSecondPlayer == 1) {
+                    this.currentState = 2;
+                    this.play();
+
+                    this.$emit('audioplay',this.maxTime)
+
+                    return false;
+                } else {
+                    this.countDownSecondPlayer--;
+                }
+                $audioplayerTimerId = setTimeout(function() {
+                    this.countDown();
+                }.bind(this),1000);
+            },
+        },
+        filters: {
+            // 使用组件过滤器来动态改变按钮的显示
+            transPlayPause(value) {
+                return value ? $i18n('k1246') : $i18n('k1247')
+            },
+            // 将整数转化成时分秒
+            formatSecond(second = 0) {
+                return realFormatSecond(second)
+            }
+        },
+        watch:{
+            "src":{
+                handler:function(val,oldval){
+                    this.$refs.audio.load();
+                }
+            }
+        },
+        template: `<div class="pte-audioplayer-layout">
+        <p v-if="currentState==0">Status：Click Play to Begin</p>
+        <p v-else-if="currentState==1">Status：Beginning in {{countDownSecondPlayer}} seconds</p>
+        <p v-else-if="currentState==2">Status：Playing</p>
+        <p v-else-if="currentState==3">Status：Completed</p>
+        <div class="pte-audioplayer-volumeDiv">
+            <p>Volume</p>
+            <div style="margin-left: 10px;">
+                <div id="volumeBar">
+                    <span id="volumeBtn"></span>
+                </div>
+                <div style="width: 100%;margin-top: 10px;padding: 5px;">
+                    <ol style="display: flex;justify-content: space-between;">
+                        <li></li>
+                        <li></li>
+                        <li></li>
+                        <li></li>
+                        <li></li>
+                        <li></li>
+                        <li></li>
+                        <li></li>
+                        <li></li>
+                        <li></li>
+                        <li></li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+        <div class="pte-audioplayer-progressBg">
+            <div class="pte-audioplayer-progressBar"></div>
+        </div>
+        <div class="flexDivBetween marginTop10" v-if="showbtn">
+        <p class="pte-audioplayer-btnD" :class="playing?'pte-audioplayer-btnN':'pte-audioplayer-btnA'" @click="play">Play</p>
+        <p class="pte-audioplayer-btnD" :class="playing?'pte-audioplayer-btnA':'pte-audioplayer-btnN'" @click="pause">Stop</p>
+        </div>
+        
+        <p v-if="isIpad && currentState==0" class="pte-audioplayer-btnD marginTop10 pte-audioplayer-btnA" style="width: 100px;" @click="play">Play</p>
+        
+        <audio preload ref="audio" @pause="onPause" @play="onPlay" @loadedmetadata="onLoadedmetadata" @timeupdate="onTimeupdate" @error="onError" @ended="onEnded">
+                <source :src="src" type="audio/wav">
+                <source :src="src" type="audio/ogg">
+                <source :src="src" type="audio/mpeg">
+                <source :src="src" type="audio/mp3">
+         </audio>
+    </div>`
+
+    };
+</script>

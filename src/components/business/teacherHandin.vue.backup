@@ -1,0 +1,89 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: teacher-handin
+export default {
+    props: {
+        examid: {
+            type: [String, Number],
+            default: ""
+        },
+        userid: {
+            type: [String, Number],
+            default: ""
+        }
+    },
+    watch:{
+        "examid":{//监听变化
+            handler:function(val,oldval){
+                this.examidP = val
+            }
+        },
+        "userid":{//监听变化
+            handler:function(val,oldval){
+                this.useridP = val
+            }
+        },
+
+    },
+    data(){
+        return {
+            showDialog:false,
+            dialogLoading: false,
+            examidP:"",
+            useridP:"",
+        }
+    },
+    mounted(){
+        this.examidP = this.examid || ""
+        this.useridP = this.userid || ""
+
+    },
+    methods:{
+        showPrompt(){
+            this.showDialog = true
+        },
+        handin(examid,userid){
+            this.examidP = examid || this.examid
+            this.useridP = userid || this.userid
+        },
+        handinSubmit(){
+            this.dialogLoading = true;
+            let that = this
+            post({
+                url:TeacherApi.handin,
+                params:{
+                    type:2,//1: 作业，2: 入学模考
+                    examid:this.examidP,
+                    userid:this.useridP,
+                    pushtype:getUrlParam("pushtype")?1:"",
+                },
+                onSuccess:function (respone) {
+                    that.$emit("success")
+                    that.$message.success(that.$t('k497'))
+                    that.showDialog = false
+                },
+                onFailure:function (message) {},
+                onFinished:function () {
+                    that.dialogLoading = false;
+                }
+            });
+        },
+
+    },
+    template:`
+        <div>
+           <el-button type="primary" size="mini" style="border-radius: var(--border-radius);background-color: var(--green); border-color: var(--green)" @click="showPrompt">{{$t('k3296')}}</el-button>
+            <el-dialog :title="$t('k189')" :visible.sync="showDialog" v-dialogdrag width="530px" >
+                <div v-loading="dialogLoading" >
+                    <p>{{$t('学生没有交卷，是否直接交卷？')}}</p>
+                    <p style="color: red;margin-top: 5px;">{{$t('交卷后将生成测试最终结果')}}</p>
+                </div>
+                <div slot="footer" class="dialog-footer">
+                    <el-button @click="showDialog = false" size="mini" :disabled="dialogLoading">{{$t('k210')}}</el-button>
+                    <el-button type="primary" size="mini" @click="handinSubmit" :disabled="dialogLoading">{{$t('k209')}}</el-button>
+                </div>
+            </el-dialog>
+        </div>
+    `
+};
+</script>

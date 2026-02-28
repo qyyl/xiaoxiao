@@ -1,0 +1,98 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: account-type
+export default {
+    props:["showall"],
+    data(){
+        return {
+            vipVal: 1,
+            vip_1_y_1: 0, // 非VIP
+            vip_1_y_2: 0, //VIP
+            vip_3_m: 0,//VIP
+            type: 0, // 非VIP： 0  VIP： 1
+        }
+    },
+    mounted(){
+        this.getData()
+
+    },
+    methods: {
+        vip(t){
+            this.type = t;
+            if(t === 0){
+                this.vipVal = 1
+                this.returnChange(this.vipVal)
+            }
+        },
+        getData(){
+            z_get('/rest/opp/org/stu/ac/using', (res) => {
+                if(res.success && res.data){
+                    /*
+                    studentVipLimit;//VIP总限额(年)
+                            studentVipUsed;//VIP已使用(年)
+                            studentVipLimitMonthTrd;//VIP总限额(3个月)
+                            studentVipUsedMonthTrd;//VIP已使用(3个月)
+                            studentCommonLimit;//普通账号限额
+                            studentCommonUsed;//普通账号已使用
+                            studentCommonLimitMonthTrd;//普通账号限额(3个月)
+                            studentCommonUsedMonthTrd;//普通账号已使用(3个月)
+                            leftStudentVip; // 剩余12个月vip数量
+                            leftStudentVipMonthTrd; // 剩余3个月vip数量
+                            leftStudentCommon; // 剩余12个月非vip数量
+                            leftStudentCommonMonthTrd; // 剩余3个月vip数量
+                    * */
+                    this.vip_1_y_1 = res.data.leftStudentCommon || 0;
+                    this.vip_1_y_2 = res.data.leftStudentVip || 0;
+                    this.vip_3_m = res.data.leftStudentVipMonthTrd || 0;
+                    if(this.showall){
+                        this.type = 1;
+                        this.returnChange(this.vipVal)
+                    }
+                }
+            })
+        },
+        select(n){
+            if(n === 1 && ((this.vip_1_y_1 === 0 && this.type == 0)  || this.vip_1_y_2 === 0)){
+                return
+            }
+            if(this.vip_3_m === 0 && n === 2){
+                return
+            }
+            this.vipVal = n;
+            this.returnChange(n)
+        },
+        returnChange(n){
+            let viptype = ""
+            let vip = ""
+            switch (n) {
+                case 1:
+                    vip = 1;
+                    viptype = 1;
+                    break;
+                case 2:
+                    vip = 1;
+                    viptype = 2;
+                    break;
+                case 3:
+                    vip = 0;
+                    viptype = 1;
+                    break;
+            }
+            this.$emit('change', viptype,vip)
+        },
+        refresh(){
+            this.getData()
+        },
+        disabled(bool){
+            this.disabledAll = bool
+        }
+    },
+    template: `
+        <div class="account-type x-flex-box x-flex-center">
+            <span class="account-type-item"  :class="{active: ((vip_1_y_1 === 0 && type == 0) || vip_1_y_2 === 0) ? false :  vipVal === 1, disabled: type == 0 ? vip_1_y_1 === 0 : vip_1_y_2 === 0}" @click="select(1)">{{$t('k1419')}}：{{ type === 0 ? vip_1_y_1 : vip_1_y_2 }}</span>
+            <span v-if="type !== 0" class="account-type-item" :class="{active: vipVal === 2, disabled: vip_3_m === 0}" @click="select(2)">{{$t('k1417')}}：{{ vip_3_m }}</span>
+            <span v-if="showall" class="account-type-item" :class="{active: vipVal === 3, disabled: vip_1_y_1 === 0}" @click="select(3)">{{$t('k1418')}}：{{ vip_1_y_1 }}</span>
+        </div>
+    `
+};
+</script>

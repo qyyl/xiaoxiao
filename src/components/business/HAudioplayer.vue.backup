@@ -1,0 +1,542 @@
+<script>
+// Converted from Vue 2 to Vue 3
+// Original component: H-audioplayer
+export default     {
+        props:{
+            src: {
+                type: String,
+                default: 'qq'
+            },
+            "theme":{
+                type:String,
+                default: ''
+            },
+            "name":{
+                type:String,
+                default: ''
+            },
+            "volumebar":{
+                type: Boolean,
+                default: true,
+            },
+            "seekbar":{
+                type: Boolean,
+                default: true,
+            },
+            "pausable":{
+                type: Boolean,
+                default: true,
+            },
+            "playcount":{
+                type: Number,
+                default: 10000,
+            },
+            "playedcount":{
+                type: Number,
+                default: 0,
+            },
+            "hwkid":{
+                type: Number,
+                default: 0,
+            },
+            "quesid":{
+                type: Number,
+                default: 0,
+            },
+            "listen-text":{
+                type: Boolean,
+                default: false,
+            },
+            "listen-url":{
+                type: String,
+                default: '',
+            }
+        },
+        data() {
+            return {
+                loadCount:0,//加载次数
+                loading:true,//是否正在加载
+                playing: false,//是否正在播放
+                audioPlayerProgress:0,
+                audioVolumeProgress:100,
+
+                currentTime: 0,// 音频当前播放时长
+                maxTime: 0,// 音频最大播放时长
+                isShowVolumebar:true,//宽度变化是否显示声音条，默认显示
+
+                totalTimes:10000,
+                sentences: [],
+                isListenTextShow: false,
+                audio_listen_id: '',
+                mouse:{x: '0px', y: '0px'},
+                speeds:1
+            }
+        },
+        mounted(){
+            if (isWeiXin()) {
+                this.loading = false;
+            }
+
+            this.totalTimes = this.playcount?this.playcount:10000
+            isMouseDown = false;
+
+            $("body").mouseup(function(){
+                isMouseDown = false;
+            });
+            var that = this;
+            window.addEventListener('online', function(){
+                if(that.loading && that.maxTime==0){
+                    that.$refs.audio.load();
+                }
+            })
+
+
+            setTimeout(function () {
+                if($(".audivDivBg").outerWidth()<400){
+                    that.isShowVolumebar = false
+                }else{
+                    that.isShowVolumebar = true
+                }
+            },50)
+
+
+            window.addEventListener('resize',function () {//执行
+                if($(".audivDivBg").outerWidth()<400){
+                    that.isShowVolumebar = false
+                }else{
+                    that.isShowVolumebar = true
+                }
+            })
+
+            that.$refs.audio.addEventListener('ended', function () {
+
+
+                that.$emit('end',(that.playedcount+1))
+                if(that.totalTimes<50){
+                    that.recordPlayTimes()
+                }
+            }, false);
+            this.$nextTick(() => {
+                if(this.listenText && dialogdrag && this.$refs.apl_model){
+                    dialogdrag(this.$refs.apl_model_bar, this.$refs.apl_model)
+                }
+            })
+
+            document.addEventListener('mousedown', (e) => {
+                if(this.isListenTextShow)return;
+                this.mouse = {x: (e.clientX  - 460)+ 'px', y: (e.clientY + 40) + 'px'}
+            })
+            document.addEventListener('touchstart', (e) => {
+                if(this.isListenTextShow)return;
+                if(e.changedTouches && e.changedTouches[0]){
+                    let touch = e.changedTouches[0]
+                    this.mouse = {x: (touch.clientX  - 460)+ 'px', y: (touch.clientY + 40) + 'px'}
+                }
+            })
+
+        },
+        methods:{
+            //记录播放次数
+            recordPlayTimes(){
+                if(localStorage.get("roleUsing")!=5){
+                    return
+                }
+                let that = this
+                post({
+                    url:"/rest/opp/q/hwk/answer/affix",
+                    params:{
+                        hwkid:that.hwkid,
+                        qid:that.quesid,
+                        type:1,
+                        count:(that.playedcount+1)
+                    },
+                    onSuccess:function (respone) {
+
+                    }
+                });
+            },
+            // 控制音频的播放与暂停
+            startPlayOrPause () {
+                return this.$refs.audio.paused ? this.play() : this.pause()
+            },
+            // 播放音频
+            play (t) {
+                if(t !== 1){
+                    this.listenEndTime = null
+                }
+                if(this.playedcount>=this.totalTimes){
+                    return
+                }
+                this.playing = true;
+                this.$refs.audio.play()
+
+                $(".voicePlaying").removeClass("voicePlaying").addClass("voiceDefault");
+                isAudioPlaying = false;
+            },
+            // 暂停音频
+            pause () {
+                if(!this.pausable){
+                    return
+                }
+                this.playing = false;
+                this.$refs.audio.pause()
+                try {
+                    clearInterval(this.intervalId || 0)
+                }catch (e) {
+
+                }
+            },
+            // 当音频播放
+            onPlay (res) {
+                this.playing = true;
+                this.loading = false;
+
+                let target = res.target
+                let audios = document.getElementsByTagName('audio');
+                [...audios].forEach((item) => {
+                    if(item !== target){
+                        item.pause()
+                    }
+                })
+
+                let that = this
+                this.intervalId = setInterval(function () {
+                    that.onTimeupdate()
+                }, 15);
+            },
+            // 当音频暂停
+            onPause () {
+                this.playing = false;
+                try {
+                    clearInterval(this.intervalId || 0)
+                }catch (e) {}
+            },
+            //当加载完毕
+            onLoadedmetadata(res){
+                this.playing = false;
+                this.loading = false;
+                this.maxTime = parseInt(res.target.duration);
+            },
+            // 当timeupdate事件大概每秒一次，用来更新音频流的当前播放时间
+            onTimeupdate(res) {
+                if(isMouseDown){
+                    this.currentTime = this.$refs.audio.currentTime;
+                }else{
+                    this.currentTime = this.$refs.audio.currentTime;
+                    this.audioPlayerProgress = parseInt(this.currentTime / this.maxTime * 100)
+                    // this.playing = true;
+                }
+                let currentTime = this.$refs.audio.currentTime;
+// console.log(currentTime)
+                if(this.listenEndTime && currentTime >= this.listenEndTime){
+                    this.pause()
+                    this.listenEndTime = null
+                }
+
+                //判断已经播放到那一句了
+
+                if(this.sentences && this.listenText && !this.listenEndTime){
+                    let currentIndex = -1;
+                    this.sentences.map((item, index) => {
+                        let BeginTime = item.start , EndTime = item.end;
+                        if(currentTime >= BeginTime && currentTime <= EndTime){
+                            currentIndex = index
+                        }
+                    })
+                    if(currentIndex > -1 && this.currentIndex_old !== currentIndex){
+                        this.currentIndex_old = currentIndex;
+                        if(this.listenActiveItem){
+                            this.listenActiveItem.classList.remove('active')
+                        }
+                        let el = document.getElementsByClassName('ha-listen-' + this.audio_listen_id+ '-' + currentIndex)
+                        if(el && el[0]){
+                            el = el[0]
+                            el.classList.add('active')
+                            if(this.$refs.listenContent){
+                                let $listenContent = this.$refs.listenContent;
+                                let parentRect = $listenContent.getBoundingClientRect();
+                                if(el.offsetTop / parentRect.height >= 0.5){
+                                    $listenContent.scrollTop = $listenContent.scrollTop + (this.listenActiveItem ? this.listenActiveItem.offsetHeight : 0)
+                                }
+                            }
+                            this.listenActiveItem = el;
+                        }
+                    }
+                }
+
+            },
+            // 当发生错误, 就出现loading状态
+            onError () {
+
+                this.loading = true;
+                var that = this;
+                if(that.loadCount<6){
+                    setTimeout(function () {
+                        that.$refs.audio.load();
+                        that.loadCount++;
+                    },5000)
+                }else{
+                    this.loading = false;
+                    // vue.$message.error('音频加载失败');
+                }
+
+            },
+            // 当音频开始等待
+            onWaiting (res) {
+            },
+            // 进度条格式化toolTip
+            formatProcessToolTip(index = 0) {
+                index = parseInt(this.maxTime / 100 * index)
+                return realFormatSecond(index)
+            },
+            // 拖动进度条，改变当前时间，index是进度条改变时的回调函数的参数0-100之间，需要换算成实际时间
+            audioProgressChange(value) {
+                this.$refs.audio.currentTime = parseInt(value / 100 * this.maxTime)
+            },
+            //拖动音量条改变
+            audioVolumeChange(value){
+                this.$refs.audio.volume = 1.0 * value/100;
+            },
+            // 倍数
+            speed(e){
+                console.log(e);
+                this.speeds=e
+                this.$refs.audio.playbackRate = e
+            },
+            downloadAudio(){
+                this.downloadFile(this.src.indexOf('https')<0?this.src.replace(/http/g, 'https'):this.src,this.name+".mp3").catch(function () {
+                    this.$message({
+                        message:$i18n('k956'),
+                        type: 'error'
+                    })
+                }.bind(this)).finally(function () {
+                    this.isDownLoading = false;
+                }.bind(this))
+
+            },
+            downloadFile(url, filename){
+                return new Promise(function(resolves, inject) {
+                    getBlob(url).then(function(blob) {
+                        saveAs(blob, filename);
+                    }).catch(inject);
+                    function getBlob(url) {
+                        return new Promise(function(resolve) {
+                            var xhr = new XMLHttpRequest();
+                            xhr.open('GET', url, true);
+                            xhr.responseType = 'blob';
+                            xhr.onload = function() {
+                                if(xhr.status === 200) {resolve(xhr.response)}
+                            };
+                            xhr.onerror = function(e){
+                                inject(e)
+                            }
+                            xhr.send();
+                        });
+                    }
+                    function saveAs(blob, filename) {
+                        if(window.navigator.msSaveOrOpenBlob) {
+                            navigator.msSaveBlob(blob, filename);
+                        } else {
+                            var link = document.createElement('a');
+                            var body = document.querySelector('body');
+                            link.href = window.URL.createObjectURL(blob);
+                            link.download = filename;
+                            link.style.display = 'none';
+                            body.appendChild(link);
+                            link.click();
+                            body.removeChild(link);
+                            window.URL.revokeObjectURL(link.href);
+                        }
+                        resolves(`success`)
+                    }
+                })
+            },
+            setListenId(id, type){
+                let key = this.audio_listen_id = ['TPO', id, type].join('-')
+                if(window[key]){
+                    return this.sentences = JSON.parse(JSON.stringify(window[key]))
+                }
+                z_get(this.listenUrl, {xid: id, type: type}, (res) => {
+                    if(res.success && res.data && res.data.content){
+                        try {
+                            let content = JSON.parse(res.data.content);
+                            let Sentences = content.sentences || [], list = [];
+                            Sentences.map((item, i) => {
+                                if (item.answerSentence) {
+                                    // 当前是 true
+                                    if (inFalseBlock) {
+                                        // 前面是 false 或开头，这是本段第一个 true
+                                        item.showAnswer = true;
+                                        inFalseBlock = false;
+                                    } else {
+                                        // 前面已经是 true，不是第一个
+                                        item.showAnswer = false;
+                                    }
+                                } else {
+                                    // 当前是 false
+                                    item.showAnswer = false;
+                                    inFalseBlock = true; // 标记下一段 true 需要重新计数
+                                }
+                                let trim_text = item.text.trim(),
+                                    bold = (item.text.indexOf('Part one') > -1 ||
+                                        trim_text === 'Now, listen.' ||
+                                        trim_text === 'Number one.' ||
+                                        trim_text === 'Number two.' ||
+                                        trim_text === 'Number three.' ||
+                                        trim_text === 'Number four.' ||
+                                        trim_text === 'Number five.' ||
+                                        trim_text === 'Number six.' ||
+                                        trim_text === 'Number seven.' ||
+                                        trim_text === 'Number eight.' ||
+                                        trim_text === 'Number nine.' ||
+                                        trim_text === 'Number ten.' ||
+                                        trim_text === 'Test one.' ||
+                                        trim_text === 'Part one.' ||
+                                        trim_text === 'Part two.' ||
+                                        trim_text === 'Part three.' ||
+                                        trim_text === 'Part four.' ||
+                                        trim_text === 'Part five.' ||
+                                        trim_text === 'Part six.' ||
+                                        trim_text === 'Part seven.' ||
+                                        trim_text === 'Part eight.' ||
+                                        trim_text === 'Part nine.' ||
+                                        trim_text === 'Part ten.' ||
+                                        trim_text === 'Section one.' ||
+                                        trim_text === 'One.' ||
+                                        trim_text === 'Two.' ||
+                                        trim_text === 'Three.' ||
+                                        trim_text === 'Four.' ||
+                                        trim_text === 'Five.' ||
+                                        trim_text === 'Fives.' ||
+                                        trim_text === 'Six.' ||
+                                        trim_text === 'Seven.' ||
+                                        trim_text === 'Eight.' ||
+                                        trim_text === 'Nine.' ||
+                                        trim_text === 'Ten.') ? 'bold' : '';
+                                item.bold = bold;
+                                if(i > 0){
+                                    let prevItem = Sentences[i - 1]
+                                    if((prevItem.index !== item.index) || (item.speaker !== prevItem.speaker)){
+                                        list.push({br: true})
+                                        if(item.speaker){
+                                            item.speakerName = item.speaker
+                                        }
+                                        list.push(item)
+                                    }else{
+
+                                        list.push(item)
+                                    }
+                                }else{
+                                    if(item.speaker){
+                                        item.speakerName = item.speaker
+                                    }
+                                    list.push(item)
+                                }
+                            });
+                            this.sentences = list
+                            window[key] = JSON.parse(JSON.stringify(this.sentences))
+                        }catch (e) {
+                        }
+                    }else{
+                        this.sentences = []
+                    }
+                })
+            },
+            onListenTextShow(){
+                this.isListenTextShow = !this.isListenTextShow;
+            },
+            setCurrentTime(t){
+                if(this.$refs.audio){
+                    this.$refs.audio.currentTime = t
+                }
+            },
+            hwkAudioListenItemClick(item, i){
+                this.listenEndTime = item.end;
+                this.setCurrentTime(item.start)
+                if(this.listenActiveItem){
+                    this.listenActiveItem.classList.remove('active')
+                }
+                let el = document.getElementsByClassName('ha-listen-' + this.audio_listen_id+ '-' + i)
+                if(el && el[0]){
+                    el = el[0]
+                    el.classList.add('active')
+                    this.listenActiveItem = el
+                }
+                this.play(1)
+            }
+        },
+        filters: {
+            // 使用组件过滤器来动态改变按钮的显示
+            transPlayPause(value) {
+                return value ? $i18n('k1246') : $i18n('k1247')
+            },
+            // 将整数转化成时分秒
+            formatSecond(second = 0) {
+                return realFormatSecond(second)
+            }
+        },
+        watch:{
+            "src":{//监听变化
+                handler:function(val,oldval){
+                    this.$refs.audio.load();
+                    this.audioPlayerProgress = 0;
+                    this.currentTime = 0;
+                }
+            },
+            "quesid":{//监听变化
+                handler:function(val,oldval){
+                    this.totalTimes = this.playcount?this.playcount:10000
+                    try {
+                        clearInterval(this.intervalId || 0)
+                    }catch (e) {}
+                }
+            },
+
+        },
+        beforeDestroy(){
+            this.onPause()
+            // 组件销毁
+        },
+        template: `<div class="flexDiv h_audio" v-loading="loading" style="none" :style="theme=='dark'?'background:#F6F7F9':''>
+
+                    <div :style="(playedcount>=totalTimes || (!pausable && playing))?'cursor: not-allowed;display:flex':'cursor: pointer;display:flex'"  @click="startPlayOrPause">
+                    <img height="15px" :src="playing ? '/org/image/audio_pause.png' : '/org/image/audio_play.png'"/>
+                    </div>
+                    
+                    <p style="text-align: center;margin:0 11px 0 7px;">{{ currentTime | formatSecond}}/{{ maxTime | formatSecond}}</p>
+
+                    <div style="width:223px;margin-right:18px">
+                    <el-slider v-if="seekbar" ref="sliderBar" onmousedown="mousedown()" v-model="audioPlayerProgress" style="width:100%;" :format-tooltip="formatProcessToolTip" @change="audioProgressChange"></el-slider>
+                    <el-progress v-else :percentage="audioPlayerProgress"  :show-text="false" style="width: 100%;"></el-progress>
+                    </div>
+                
+                    <i class="el-icon-download" style="font-size: 20px;cursor: pointer;"  @click="downloadAudio"></i>
+
+                    <!--<div class="iconLaba" style="margin:0 10px 0 18px"></div>-->
+                    <el-slider v-model="audioVolumeProgress" style="min-width:15%;margin: 0px 19px 0 14px;" :stroke-width="10" @input="audioVolumeChange"></el-slider>
+
+                                       <el-dropdown @command="speed" :style="{width:speeds ? '70px' : '40px'}" size="mini">
+                        
+                            <span style="font-size: 10px;cursor: pointer;">{{$t('k1254')}}{{speeds}}X</span>
+                        
+                        <el-dropdown-menu slot="dropdown">
+                            <el-dropdown-item command="0.6">{{$t('k1780')}}</el-dropdown-item>
+                            <el-dropdown-item command="0.8">{{$t('k1781')}}</el-dropdown-item>
+                            <el-dropdown-item command="1.0">{{$t('k1253')}}</el-dropdown-item>
+                            <el-dropdown-item command="1.2">{{$t('k1782')}}</el-dropdown-item>
+                            <el-dropdown-item command="1.5">{{$t('k1783')}}</el-dropdown-item>
+                            <el-dropdown-item command="1.7">{{$t('k1784')}}</el-dropdown-item>
+                            <el-dropdown-item command="2.0">{{$t('k1785')}}</el-dropdown-item>
+                        </el-dropdown-menu>
+                    </el-dropdown>
+                    <!--<div @click="speed" style="color:#4E5969;font-size: 12px;font-weight: 500;width:120px;margin-left:15px;cursor: pointer;">{{speeds == 1 ? $t('倍速2'): 'x' + speeds}}</div>-->
+                    
+                    <audio class="rs-none-node" preload ref="audio" @pause="onPause" @play="onPlay" @loadedmetadata="onLoadedmetadata"  @error="onError">   
+                    <source :src="src" type="audio/mpeg">
+                        <source :src="src" type="audio/ogg">
+                        <source :src="src" type="audio/wav">
+                    </audio>
+
+                </div>`
+    };
+</script>

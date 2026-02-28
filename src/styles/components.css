@@ -1,0 +1,37 @@
+
+/* 全局变量 */
+:root {
+  --green: #00A75C;
+  --orange: #F19C1B;
+  --yellow: #FFCE20;
+  --red: #ED4C2F;
+  --theme: var(--primary-1);
+  --blue: var(--primary-1);
+  --border-radius: 4px;
+  --border-color: #E6EBF0;
+  --border-gray-color: #E5E6EB;
+}
+
+/* 全局样式 */
+* {
+  margin: 0;
+  padding: 0;
+  outline: 0;
+  background: transparent;
+  box-sizing: border-box;
+  word-break: normal;
+}
+
+/* 文字大小 */
+.xx-font-H1 { font-size: 24px; line-height: 34px; font-weight: 600; }
+.xx-font-H2 { font-size: 20px; line-height: 30px; font-weight: 600; }
+.xx-font-H3 { font-size: 16px; line-height: 26px; font-weight: 600; }
+.xx-font-H4 { font-size: 14px; line-height: 26px; font-weight: 600; }
+.xx-font-T1 { font-size: 16px; line-height: 26px; font-weight: 400; }
+.xx-font-T2 { font-size: 14px; line-height: 26px; font-weight: 400; }
+.xx-font-T3 { font-size: 12px; line-height: 20px; font-weight: 400; }
+.xx-font-T3-B { font-size: 12px; line-height: 20px; font-weight: 600; }
+
+/* Flex 布局 */
+.x-flex-box { display: flex; }
+.x-flex-center { align-items: center; justify-content: center; }
